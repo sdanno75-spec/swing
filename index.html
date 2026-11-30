@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f172a" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Swing Lab" />
-<title>Golf 3D Swing Lab v4.8.1 (Human-Range Physics & Inverse Swing Consultant)</title>
+<title>Golf 3D Swing Lab v4.9.0 (Human-Range Physics & Inverse Swing Consultant)</title>
 <style>
   :root {
     --bg-dark: #0f172a;
@@ -411,6 +411,22 @@
   .vm-na { color: var(--text-muted); white-space: nowrap; }
   .vm-list { margin: 4px 0 0 18px; }
   .vm-list li { margin-bottom: 3px; }
+  .vm-card { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 6px; background: var(--bg-card); }
+  .vm-card.first { border-color: var(--warning); }
+  .vm-card-h { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .vm-num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--purple); color: #0f172a; font-size: 12px; flex-shrink: 0; }
+  .vm-card.first .vm-num { background: var(--warning); }
+  .vm-chg { font-size: 12px; margin-top: 3px; }
+  .vm-chg b { color: var(--warning); }
+  .vm-eff { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .vm-eff.up b { color: var(--success); }
+  .vm-drill { margin-top: 5px; font-size: 12px; }
+  .vm-drill summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  .vm-drill ul { margin: 4px 0 0 18px; }
+  .vm-drill li { margin-bottom: 3px; }
+  .vm-check { margin-top: 4px; color: var(--success); }
+  .vm-hist { margin-top: 10px; font-size: 11.5px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .vm-hist button { font-size: 11px; padding: 3px 8px; }
   .vm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   @media (max-width: 820px) {
     .vm { padding: calc(6px + env(safe-area-inset-top)) 6px calc(12px + env(safe-area-inset-bottom)); }
@@ -424,7 +440,7 @@
   <!-- 1. トップコントロールバー -->
   <header>
     <div class="header-group">
-      <span class="app-title">SWING LAB <span class="ver">v4.8.1</span></span>
+      <span class="app-title">SWING LAB <span class="ver">v4.9.0</span></span>
       <select id="preset-select" title="実験プリセット">
         <option value="baseline">基準ショット（支点固定・標準）</option>
         <option value="chaos">実験①-B：支点ズレ（カオス軌道）</option>
@@ -3312,7 +3328,7 @@ VA.measure = (F, ph, o) => {
   const A = VA.avgK(F, ph.addr, VA.KEYS), T = VA.avgK(F, ph.top, VA.KEYS), I = VA.avgK(F, ph.imp, VA.KEYS), Z = VA.avgK(F, ph.fin, VA.KEYS);
   const legAddr = VA.median([ph.addr - 1, ph.addr, ph.addr + 1].filter(j => j >= 0 && j < F.length).map(j => F[j].scale));
   const cm = VA.LEG_RATIO * o.heightCm / legAddr;            // 1画素あたりの cm
-  const rows = [], guess = {}, tips = [];
+  const rows = [], guess = {}, tips = [], vals = {};
   const add = (label, value, guide, ok, note) => rows.push({ label, value, guide, ok, note: note || '' });
   const back = F[ph.top].t - F[ph.addr].t, down = F[ph.imp].t - F[ph.top].t;
   const tempo = down > 0 ? back / down : NaN;
@@ -3331,6 +3347,7 @@ VA.measure = (F, ph, o) => {
     // 頭の動き
     const hdTop = (T.head.x - A.head.x) * tg * cm, hdImp = (I.head.x - A.head.x) * tg * cm, hvImp = (A.head.y - I.head.y) * cm;
     const headMove = Math.max(Math.abs(hdTop), Math.abs(hdImp), Math.abs(hvImp));
+    Object.assign(vals, { headMove, hdTop, hdImp });
     guess.head = headMove < 5 ? 'still' : (headMove < 10 ? 'normal' : 'moves');
     add('頭の動き（アドレスから一番動いた量）', `${headMove.toFixed(0)} cm`, '5 cm 以内', headMove < 5,
         `トップで${hdTop < 0 ? '後ろ' : '目標側'}へ ${Math.abs(hdTop).toFixed(0)} cm、インパクトで${hdImp < 0 ? '後ろ' : '目標側'}へ ${Math.abs(hdImp).toFixed(0)} cm`);
@@ -3341,6 +3358,7 @@ VA.measure = (F, ph, o) => {
     // 体重移動（腰の左右）
     const hipTop = (T.hip.x - A.hip.x) * tg * cm, hipImp = (I.hip.x - A.hip.x) * tg * cm;
     const finRatio = (Z.hip.x - A.ank.x) * tg * cm / Math.max(1, stanceW / 2);
+    vals.finRatio = finRatio;
     if (hdImp > 10) guess.weight = 'lunge';
     else if (finRatio < 0.35) guess.weight = 'stay';
     else if (finRatio > 0.85) guess.weight = 'shift';
@@ -3353,6 +3371,7 @@ VA.measure = (F, ph, o) => {
 
     // トップでのリード腕
     const bend = 180 - VA.ang3(L(T, 'ls', 'rs'), L(T, 'le', 're'), L(T, 'lw', 'rw'));
+    vals.bend = bend;
     add('トップでのリード腕の曲がり', `${bend.toFixed(0)}°`, '20° 以内（正面から見て）', bend < 20, '正面からだと腕が手前に重なり、実際より小さく見えることがあります。');
     if (bend >= 20) tips.push('トップでリード腕（目標側の腕）が曲がっています。腕を伸ばしたまま肩を回すと、スイングの半径が大きくなりヘッドスピードが上がります。');
 
@@ -3360,6 +3379,7 @@ VA.measure = (F, ph, o) => {
     if (o.ball) {
       const rel = (o.ball.x - A.ank.x) * tg * cm;
       const bp = rel - o.stdBallRel;
+      vals.ballDiff = bp;
       guess.ball = VA.nearestKey(o.ballSteps, bp);
       add('ボールの位置（スタンス中央から）', `${rel >= 0 ? '目標側へ' : '後ろへ'} ${Math.abs(rel).toFixed(1)} cm`, `この番手の標準 ${o.stdBallRel >= 0 ? '目標側へ' : '後ろへ'} ${Math.abs(o.stdBallRel).toFixed(1)} cm`,
           Math.abs(bp) < 2.2, `標準との差 ${sgn(bp)} cm`);
@@ -3374,11 +3394,13 @@ VA.measure = (F, ph, o) => {
     const f = Math.sign(A.nose.x - A.hip.x) || 1;
     const tiltOf = (P) => Math.atan2((P.sh.x - P.hip.x) * f, P.hip.y - P.sh.y) * 180 / Math.PI;
     const tA = tiltOf(A), tT = tiltOf(T), tI = tiltOf(I);
+    vals.tA = tA;
     guess.posture = tA < 32.5 ? 'upright' : (tA < 37.5 ? 'normal' : 'flat');
     add('アドレスの前傾（腰→肩の線）', `${tA.toFixed(0)}°`, '30〜40°', tA >= 30 && tA <= 40, '1台のカメラが斜めだと、実際より小さく出ます。');
     const dT = tI - tA;
     const hipFwd = (I.hip.x - A.hip.x) * f * cm;
     const headUp = (A.head.y - I.head.y) * cm;
+    Object.assign(vals, { dT, hipFwd, headUp });
     if (dT < -5 || headUp > 6 || hipFwd > 8) guess.spine = 'up';
     else if (dT > 5 || headUp < -6) guess.spine = 'down';
     else guess.spine = 'keep';
@@ -3391,12 +3413,13 @@ VA.measure = (F, ph, o) => {
     if (guess.spine === 'down') tips.push('インパクトで上体が沈んでいます。ひざの高さを保って回ると、ダフリが減ります。');
     const hdx = Math.max(Math.abs((T.head.x - A.head.x) * cm), Math.abs((I.head.x - A.head.x) * cm), Math.abs(headUp));
     guess.head = hdx < 5 ? 'still' : (hdx < 10 ? 'normal' : 'moves');
+    vals.headMove = hdx;
     add('頭の動き（前後・上下）', `${hdx.toFixed(0)} cm`, '5 cm 以内', hdx < 5);
 
     if (o.ball) {
       const shaft = Math.atan2(o.ball.y - A.hands.y, Math.abs(o.ball.x - A.hands.x)) * 180 / Math.PI;
       const lieStd = Math.max(56, Math.min(64.5, 57.5 + (1.105 - o.lclub) * 30));
-      const dh = o.lclub * 100 * Math.cos(lieStd * Math.PI / 180) * (shaft - lieStd) * Math.PI / 180;
+      const dh = vals.dh = o.lclub * 100 * Math.cos(lieStd * Math.PI / 180) * (shaft - lieStd) * Math.PI / 180;
       guess.hand = dh > 1.25 ? 'up' : (dh < -1.25 ? 'down' : 'normal');
       add('手元の高さ（シャフトの角度）', `${shaft.toFixed(0)}°`, `この番手の標準 約 ${lieStd.toFixed(0)}°`, Math.abs(dh) <= 1.25,
           `手元の高さにすると ${sgn(dh)} cm（+ がハンドアップ）。カメラが手元の高さにないとずれます。`);
@@ -3405,7 +3428,120 @@ VA.measure = (F, ph, o) => {
   const tempoOk = tempo >= 2.3 && tempo <= 4;
   if (Number.isFinite(tempo)) add('テンポ（バックスイング : ダウンスイング）', `${r1(tempo)} : 1`, '約 3 : 1', tempoOk, 'コマの間隔が粗いと、ずれます');
   if (Number.isFinite(tempo) && tempo < 2.3) tips.push('切り返しが速い（打ち急ぎ）傾向です。トップで一瞬「間」を作るつもりで。');
-  return { rows, guess, tips, tempo, cmPerPx: cm };
+  vals.tempo = tempo;
+  return { rows, guess, tips, tempo, vals, cmPerPx: cm };
+};
+// ---- 直し方：くせ → 直した選択肢・練習ドリル・確かめ方 ----
+// かんたん項目で直せるくせ（見つかった選択肢 → 直した選択肢）
+VA.FIXES = {
+  spine: { up: 'keep', down: 'keep' }, head: { normal: 'still', moves: 'still' }, weight: { stay: 'normal', lunge: 'normal' },
+  ball: { back2: 'normal', forward2: 'normal' }, posture: { upright: 'normal', flat: 'normal' }, hand: { down: 'normal', up: 'normal' }
+};
+VA.DRILLS = {
+  early_ext: { title: '前傾キープ（腰がボール側へ出て、上体が起き上がる）',
+    drills: ['壁ドリル：お尻を壁に軽くつけて構え、ハーフスイングで素振り。インパクトでは目標側のお尻が壁に触れたままになるように回ります。',
+             'イスドリル：お尻のすぐ後ろにイスの背を置いて素振り。ダウンスイングでお尻がイスから離れたら、腰が前に出ているサインです。',
+             'ボディターン：クラブを胸の前で抱えて前傾し、前傾の角度を変えずに左右へ体を回します。'],
+    check: '後方から撮って、「腰の前への出」が 5 cm 以内、「前傾キープ」が ±5° 以内になれば合格。' },
+  spine_up: { title: '前傾キープ（上体が起き上がる）',
+    drills: ['ボディターン：クラブを胸の前で抱えて前傾し、前傾の角度を変えずに左右へ体を回します。',
+             '胸を下に向けたまま打つ：インパクトで胸がボールを見ているつもりで、ハーフスイングから練習します。'],
+    check: '後方から撮って、「前傾キープ」が ±5° 以内になれば合格。' },
+  spine_down: { title: '前傾キープ（上体が沈む）',
+    drills: ['ひざの高さを保つ：構えたときのひざの曲がりのまま、ハーフスイングで打ちます。',
+             '頭の高さの目印：後方から鏡やガラスに映し、頭が目印より下がらないように素振りします。'],
+    check: '後方から撮って、「前傾キープ」が ±5° 以内、頭の上下が 5 cm 以内になれば合格。' },
+  sway: { title: '頭（軸）の安定（バックスイングで頭が後ろへ流れる）',
+    drills: ['後ろ足の内側で受け止める：後ろ足の外側の下にタオルを丸めて入れ、足の内側に体重が乗ったままテークバックします。',
+             '鏡の前で素振り：鏡に映った頭の位置に目印を付け、トップまで頭が目印からはみ出さないようにします。'],
+    check: '正面から撮って、「頭の動き」が 5 cm 以内になれば合格。' },
+  head_fwd: { title: '頭（軸）の安定（インパクトで頭が目標側へ出る）',
+    drills: ['ボールの後ろを見たまま打つ：ボールの少し後ろの地面を見続けて、振り抜いてから顔を上げます。',
+             '下半身から戻す：トップで一瞬止めて、目標側のひざ → 腰の順に戻してから腕を下ろします。'],
+    check: '正面から撮って、「頭の動き」が 5 cm 以内になれば合格。' },
+  head_move: { title: '頭（軸）の安定',
+    drills: ['鏡の前で素振り：鏡に映った頭の位置に目印を付け、フィニッシュまで頭が目印からはみ出さないようにします。'],
+    check: '撮った動画で「頭の動き」が 5 cm 以内になれば合格。' },
+  weight_stay: { title: '体重移動（後ろ足に残る）',
+    drills: ['ステップ打ち：両足をそろえて構え、テークバックの途中で目標側の足を1歩踏み出してから打ちます。',
+             'フィニッシュで3秒止まる：目標側の足1本で立ち、後ろ足はつま先だけが地面に着いた形で止まります。'],
+    check: '正面から撮って、フィニッシュの腰が「目標側の足の上」になれば合格。' },
+  weight_lunge: { title: '体重移動（上体が目標側へ突っ込む）',
+    drills: ['下半身から戻す：トップで一瞬止めて、目標側のひざ → 腰の順に戻してから腕を下ろします。',
+             'ボールの後ろを見たまま打つ：頭をボールの後ろに残して振り抜きます。'],
+    check: '正面から撮って、インパクトで頭が目標側へ 5 cm 以上出ていなければ合格。' },
+  posture_upright: { title: '構え（前傾が浅い）',
+    drills: ['股関節から倒す：クラブを太ももの付け根に横に当て、それを挟み込むように上体を前へ倒します。背中はまっすぐのまま。',
+             '腕は肩から真下へ：前傾したら腕を力を抜いて垂らし、その位置でグリップします。'],
+    check: '後方から撮って、「アドレスの前傾」が 30〜40° になれば合格。' },
+  posture_flat: { title: '構え（前傾が深い）',
+    drills: ['背すじを伸ばして少し起こす：背中を丸めず、ひざは軽く曲げる程度に。',
+             '腕は肩から真下へ：前傾したら腕を力を抜いて垂らし、その位置でグリップします。'],
+    check: '後方から撮って、「アドレスの前傾」が 30〜40° になれば合格。' },
+  hand_down: { title: '手元の高さ（ハンドダウン）',
+    drills: ['ソールを地面にぴったり：構えてクラブのトウ（先）が浮いていないか、鏡や後方からの動画で確かめます。',
+             '腕は肩から真下へ：手元が体に近すぎる・低すぎるときは、腕を垂らした位置で握り直します。'],
+    check: '後方から撮って（ボールをタップ）、「手元の高さ」が良いになれば合格。' },
+  hand_up: { title: '手元の高さ（ハンドアップ）',
+    drills: ['ソールを地面にぴったり：構えてクラブのヒール（手前側）が浮いていないか、鏡や後方からの動画で確かめます。',
+             '腕は肩から真下へ：腕を突っ張らず、力を抜いて垂らした位置で握ります。'],
+    check: '後方から撮って（ボールをタップ）、「手元の高さ」が良いになれば合格。' },
+  ball: { title: 'ボールの位置',
+    drills: ['足元に目印：クラブを2本置き、1本は飛ぶ方向、もう1本はボールの位置に合わせて、毎回同じ所に置く練習をします。番手の標準は、ドライバーが目標側のかかとの内側、アイアンは真ん中より少し目標側です。'],
+    check: '正面から撮って（ボールをタップ）、「ボールの位置」が良いになれば合格。' },
+  tempo_fast: { title: 'テンポ（切り返しが速い・打ち急ぎ）',
+    drills: ['声に出して数える：バックスイングで「いち、に」、切り返しから打つまでを「さん」で。',
+             'トップで止める：トップで1秒止めてから打つ素振りで、切り返しの「間」を覚えます。',
+             'テンポ練習アプリやメトロノームに合わせて素振りします。'],
+    check: '撮った動画で、テンポが 2.7〜3.3 : 1 になれば合格。' },
+  arm_bend: { title: 'トップでのリード腕の曲がり',
+    drills: ['トップを無理に大きくしない：肩が回った分だけ腕を上げ、腕を伸ばしたままの所をトップにします。',
+             'リード腕1本の素振り：目標側の腕だけでクラブを持ち、腕を伸ばしたまま小さく振ります。'],
+    check: '正面から撮って、「トップでのリード腕の曲がり」が 20° 以内になれば合格。' }
+};
+// 見つかったくせを並べる（item があるものはシミュレーターで効果を測れる）
+VA.faults = (r, view) => {
+  const g = r.guess, v = r.vals || {};
+  const out = [];
+  const push = (item, drill) => out.push({ item, from: item ? g[item] : null, to: item ? VA.FIXES[item][g[item]] : null, drill });
+  if (g.spine === 'up') push('spine', (v.hipFwd || 0) > 5 ? 'early_ext' : 'spine_up');
+  if (g.spine === 'down') push('spine', 'spine_down');
+  if (g.head && VA.FIXES.head[g.head]) push('head', view === 'front' ? ((Math.abs(v.hdTop || 0) >= Math.abs(v.hdImp || 0)) ? 'sway' : 'head_fwd') : 'head_move');
+  if (g.weight === 'stay') push('weight', 'weight_stay');
+  if (g.weight === 'lunge') push('weight', 'weight_lunge');
+  if (g.posture === 'upright') push('posture', 'posture_upright');
+  if (g.posture === 'flat') push('posture', 'posture_flat');
+  if (g.hand === 'down') push('hand', 'hand_down');
+  if (g.hand === 'up') push('hand', 'hand_up');
+  if (g.ball && VA.FIXES.ball[g.ball]) push('ball', 'ball');
+  if (Number.isFinite(v.tempo) && v.tempo < 2.3) push(null, 'tempo_fast');
+  if (Number.isFinite(v.bend) && v.bend >= 20) push(null, 'arm_bend');
+  return out;
+};
+// 前回との比べ：目安の範囲からどれだけ外れているか（小さいほど良い）
+VA.METRICS = {
+  tA:       { label: 'アドレスの前傾', unit: '°', lo: 30, hi: 40, d: 0 },
+  dT:       { label: '前傾キープ（インパクトでの変化）', unit: '°', lo: -5, hi: 5, d: 0 },
+  hipFwd:   { label: '腰の前への出', unit: 'cm', lo: -99, hi: 5, d: 0 },
+  headMove: { label: '頭の動き', unit: 'cm', lo: 0, hi: 5, d: 0 },
+  finRatio: { label: 'フィニッシュの腰の位置（1＝目標側の足の上）', unit: '', lo: 0.85, hi: 99, d: 2 },
+  bend:     { label: 'トップのリード腕の曲がり', unit: '°', lo: 0, hi: 20, d: 0 },
+  ballDiff: { label: 'ボール位置（標準との差）', unit: 'cm', lo: -2.2, hi: 2.2, d: 1 },
+  dh:       { label: '手元の高さ（標準との差）', unit: 'cm', lo: -1.25, hi: 1.25, d: 1 },
+  tempo:    { label: 'テンポ', unit: ' : 1', lo: 2.7, hi: 3.3, d: 1 }
+};
+VA.offRange = (k, x) => { const m = VA.METRICS[k]; return x < m.lo ? m.lo - x : (x > m.hi ? x - m.hi : 0); };
+VA.compare = (prev, cur) => {
+  const rows = [];
+  for (const k of Object.keys(VA.METRICS)) {
+    const a = prev[k], b = cur[k];
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+    const ea = VA.offRange(k, a), eb = VA.offRange(k, b);
+    const tol = { tA: 1, dT: 1, hipFwd: 1, headMove: 1, finRatio: 0.05, bend: 2, ballDiff: 0.5, dh: 0.3, tempo: 0.1 }[k];
+    const verdict = eb === 0 && ea === 0 ? 'same_ok' : (eb < ea - tol ? 'better' : (eb > ea + tol ? 'worse' : 'same'));
+    rows.push({ key: k, label: VA.METRICS[k].label, prev: a, cur: b, verdict, unit: VA.METRICS[k].unit, d: VA.METRICS[k].d });
+  }
+  return rows;
 };
 // ---- VA-PURE-END ----
 
@@ -3470,7 +3606,7 @@ function vaOpen() {
 function vaClose() { $va('video-modal').hidden = true; const v = $va('vm-video'); if (!v.paused) v.pause(); }
 
 function vaResetAnalysis() {
-  va.frames = []; va.F = []; va.ph = null; va.result = null; va.ball = null;
+  va.frames = []; va.F = []; va.ph = null; va.result = null; va.ball = null; va.recId = null;
   $va('vm-result').innerHTML = '';
   $va('vm-ball-txt').textContent = '未設定（なくても診断できます）';
   document.querySelectorAll('.vm-jump').forEach(b => { b.disabled = true; });
@@ -3482,6 +3618,7 @@ function vaLoadFile(file) {
   const v = $va('vm-video');
   if (va.url) URL.revokeObjectURL(va.url);
   va.url = URL.createObjectURL(file);
+  va.fileName = file.name;
   vaResetAnalysis();
   $va('vm-empty').style.display = 'none';
   v.src = va.url;
@@ -3562,6 +3699,7 @@ async function vaRun() {
   const v = $va('vm-video');
   if (!v.duration) return;
   va.busy = true;
+  va.recId = null;   // 新しい診断として記録する
   $va('vm-run').disabled = true;
   try {
     vaStatus('骨格を見つける部品を読み込んでいます（初回だけ 10 MB ほど。少しかかります）…');
@@ -3594,6 +3732,7 @@ async function vaRun() {
       view: $va('vm-view').value, hand: state.handedness, heightCm: state.height, ball: va.ball,
       lclub: state.lclub, stdBallRel: vaStdBallRel(), ballSteps: BALL_STEPS
     });
+    vaRecord();
     vaProgress(1);
     vaStatus(`読み取りました（${F.length} コマ）。下の結果を確認して、「シミュレーターで打つ」を押してください。`, 'ok');
     document.querySelectorAll('.vm-jump').forEach(b => { b.disabled = false; });
@@ -3612,30 +3751,115 @@ async function vaRun() {
   }
 }
 
+// ---- 診断の記録（この端末の中だけ：localStorage） ----
+const VA_HIST_KEY = 'swinglab_va_history_v1';
+function vaLoadHist() { try { return JSON.parse(localStorage.getItem(VA_HIST_KEY) || '[]'); } catch (e) { return []; } }
+function vaSaveHist(list) { try { localStorage.setItem(VA_HIST_KEY, JSON.stringify(list.slice(-30))); } catch (e) { /* 保存できない環境では記録なしで動く */ } }
+// 今の診断を記録する（同じ診断のやり直し＝ボールのタップや向きの変更は、上書き）
+function vaRecord() {
+  const r = va.result;
+  if (!r) return;
+  const list = vaLoadHist();
+  const rec = { id: va.recId || String(Date.now()), at: new Date().toISOString(), view: $va('vm-view').value, club: vaClubName(), file: va.fileName || '', vals: r.vals };
+  const i = list.findIndex(x => x.id === rec.id);
+  if (i >= 0) { rec.at = list[i].at; list[i] = rec; } else list.push(rec);
+  va.recId = rec.id;
+  vaSaveHist(list);
+}
+function vaFmtDate(iso) { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }
+
+// シミュレーターで、くせを効果の大きい順に1つずつ足して直したときの効果（今の設定は変えない）
+function vaRankFaults(r, faults) {
+  const mineE = { ...easyFromState(state, true), ...r.guess };
+  const simE = (e) => runPhysicsSimulation({ ...state, ...easyToParams(e, state) }).metrics;
+  const base = simE(mineE);
+  let cur = { ...mineE }, curM = base;
+  const left = faults.filter(f => f.item), ranked = [];
+  while (left.length) {
+    let bi = 0, bm = null, bg = -Infinity;
+    left.forEach((f, i) => { const m = simE({ ...cur, [f.item]: f.to }); const g = stepScore(m) - stepScore(curM); if (g > bg) { bg = g; bi = i; bm = m; } });
+    const f = left.splice(bi, 1)[0];
+    ranked.push({ ...f, prevM: curM, m: bm, gain: bg });
+    cur = { ...cur, [f.item]: f.to }; curM = bm;
+  }
+  // 飛距離・当たりがほとんど変わらないものは後ろへ（形を整える項目）
+  const big = ranked.filter(f => f.gain >= 1), small = ranked.filter(f => f.gain < 1);
+  return { base, ranked: [...big, ...small, ...faults.filter(f => !f.item).map(f => ({ ...f, m: null, gain: -Infinity }))] };
+}
+
 function vaRenderResult() {
   const r = va.result;
   if (!r) return;
   const box = $va('vm-result');
+  const view = $va('vm-view').value;
   const mark = (ok) => ok === true ? '<span class="vm-ok">良い</span>' : (ok === false ? '<span class="vm-ng">要チェック</span>' : '<span class="vm-na">参考</span>');
   const rows = r.rows.map(x => `<tr><td>${x.label}${x.note ? `<div class="vm-note2">${x.note}</div>` : ''}</td><td class="vm-val">${x.value}</td><td>${x.guide}</td><td>${mark(x.ok)}</td></tr>`).join('');
   const guessTxt = Object.entries(r.guess).map(([k, v]) => {
     const it = EASY_ITEMS.find(e => e.key === k);
     return `<li>${it ? it.label : k}：<b>${easyLabel(k, v)}</b></li>`;
   }).join('');
-  const tips = r.tips.length ? r.tips.map(t => `<li>${t}</li>`).join('') : '<li>大きな崩れは見つかりませんでした。</li>';
+
+  // 1) 直す順番（シミュレーターで効果の大きい順）＋練習ドリル
+  const { base, ranked } = vaRankFaults(r, VA.faults(r, view));
+  const dShot = (m) => `${m.carry.toFixed(0)} y・${describeShot(m).strike}`;
+  const drillBox = (id) => {
+    const d = VA.DRILLS[id];
+    return `<details class="vm-drill"><summary>練習のしかた</summary><ul>${d.drills.map(t => `<li>${t}</li>`).join('')}</ul><div class="vm-check">確かめ方：${d.check}</div></details>`;
+  };
+  let n = 0;
+  const order = ranked.length === 0
+    ? '<div class="vm-card">大きな崩れは見つかりませんでした。今の形を保ちましょう。</div>'
+    : ranked.map(f => {
+        n++;
+        const d = VA.DRILLS[f.drill];
+        const change = f.item ? `${EASY_ITEMS.find(e => e.key === f.item).label}：${easyLabel(f.item, f.from)} → <b>${easyLabel(f.item, f.to)}</b>` : '';
+        const pre = n === 1 ? 'シミュレーター' : '上の項目も直したうえで';
+        const eff = !f.m ? null : (f.gain >= 1
+          ? `<div class="vm-eff up">${pre}：キャリー ${dShot(f.prevM)} → <b>${dShot(f.m)}</b>（${signed(f.m.carry - f.prevM.carry)} y）</div>`
+          : '<div class="vm-eff">シミュレーターでは飛距離・当たりの差はほとんどありません（毎回同じ形で構え・振るための項目です）。</div>');
+        const effHtml = eff !== null ? eff
+          : '<div class="vm-eff">シミュレーターでは差が出ない項目です（リズム・形の安定に効きます）。</div>';
+        return `<div class="vm-card${n === 1 ? ' first' : ''}"><div class="vm-card-h"><span class="vm-num">${n}</span>${d.title}</div>
+          ${change ? `<div class="vm-chg">${change}</div>` : ''}${effHtml}${drillBox(f.drill)}</div>`;
+      }).join('');
+
+  // 2) 前回との比べ（同じ向きの、ひとつ前の記録）
+  const hist = vaLoadHist().filter(x => x.view === view && x.id !== va.recId);
+  const prev = hist.length ? hist[hist.length - 1] : null;
+  let cmpHtml = '';
+  if (prev) {
+    const cr = VA.compare(prev.vals || {}, r.vals || {});
+    const vt = { better: '<span class="vm-ok">良くなった</span>', worse: '<span class="vm-ng">悪くなった</span>', same: '<span class="vm-na">変わらず</span>', same_ok: '<span class="vm-ok">良いまま</span>' };
+    cmpHtml = `<div class="vm-sec">前回（${vaFmtDate(prev.at)}・${prev.club}）との比べ</div>
+      <div class="vm-tablewrap"><table class="vm-table"><thead><tr><th>項目</th><th>前回</th><th>今回</th><th></th></tr></thead><tbody>
+      ${cr.map(c => `<tr><td>${c.label}</td><td>${c.prev.toFixed(c.d)}${c.unit}</td><td class="vm-val">${c.cur.toFixed(c.d)}${c.unit}</td><td>${vt[c.verdict]}</td></tr>`).join('') || '<tr><td colspan="4">比べられる項目がありません。</td></tr>'}
+      </tbody></table></div>`;
+  } else {
+    cmpHtml = `<div class="vm-sec">前回との比べ</div><div class="vm-note2">この向き（${view === 'front' ? '正面' : '後方'}）の記録は今回が初めてです。練習したあとに同じ向きで撮って読み込むと、ここに前回との比べが出ます。</div>`;
+  }
+  const nHist = vaLoadHist().length;
+
   box.innerHTML = `
-    <div class="vm-sec">読み取った結果（${$va('vm-view').value === 'front' ? '正面' : '後方'}から）</div>
+    <div class="vm-sec">まず直すこと（シミュレーターで効果の大きい順）</div>${order}
+    <div class="vm-sec">読み取った結果（${view === 'front' ? '正面' : '後方'}から）</div>
     <div class="vm-tablewrap"><table class="vm-table"><thead><tr><th>項目</th><th>あなた</th><th>目安</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="vm-sec">気になるところ</div><ul class="vm-list">${tips}</ul>
+    ${cmpHtml}
     <div class="vm-sec">かんたんタブに入れる内容</div><ul class="vm-list">${guessTxt}</ul>
     <div class="vm-note2">ここにない項目（グリップ・リリース・振る強さなど）は、動画からは読めないので今の設定のままです。数値は1台のカメラの映像から測った目安です。</div>
     <div class="vm-actions">
       <button id="vm-apply" class="primary">シミュレーターで打つ</button>
       <select id="vm-goal" aria-label="目的"><option value="carry">目的: いちばん飛ぶ</option><option value="straight">目的: まっすぐ飛ぶ</option><option value="stable">目的: ミスに強い</option></select>
       <button id="vm-fix">直すところを探す</button>
-    </div>`;
+    </div>
+    <div class="vm-hist">診断の記録：${nHist} 件（この端末の中だけに保存）<button id="vm-hist-clear">記録を消す</button></div>`;
   $va('vm-apply').onclick = () => vaApply(false);
   $va('vm-fix').onclick = () => vaApply(true);
+  $va('vm-hist-clear').onclick = () => {
+    if (!confirm('この端末に保存した診断の記録をすべて消します。元に戻せません。よろしいですか？')) return;
+    try { localStorage.removeItem(VA_HIST_KEY); } catch (e) { /* なし */ }
+    va.recId = null;
+    vaRenderResult();
+  };
 }
 
 // 読み取った内容をかんたんタブに入れて 3D で打つ。fix=true なら、そこから「おすすめを探す」も行う
@@ -3652,7 +3876,7 @@ function vaApply(fix) {
   if (fix) {
     // 動画で見つかったくせを、まず良い形に直す（そのあと、ほかに良くなる所を探す）
     const mine = { ...state }, mineSim = currentSim;
-    const FIX = { head: { normal: 'still', moves: 'still' }, weight: { stay: 'normal', lunge: 'normal' }, spine: { up: 'keep', down: 'keep' }, ball: { back2: 'normal', forward2: 'normal' } };
+    const FIX = VA.FIXES;
     for (const [k, m] of Object.entries(FIX)) if (r.guess[k] && m[r.guess[k]]) easyState[k] = m[r.guess[k]];
     renderEasyTab();
     applyEasy();
@@ -3672,7 +3896,7 @@ function vaInit() {
   $va('video-modal').addEventListener('click', (e) => { if (e.target.id === 'video-modal') vaClose(); });
   $va('vm-pick').addEventListener('click', () => $va('vm-file').click());
   $va('vm-file').addEventListener('change', (e) => { vaLoadFile(e.target.files[0]); e.target.value = ''; });
-  $va('vm-view').addEventListener('change', () => { if (va.F.length && va.ph) { va.result = VA.measure(va.F, va.ph, { view: $va('vm-view').value, hand: state.handedness, heightCm: state.height, ball: va.ball, lclub: state.lclub, stdBallRel: vaStdBallRel(), ballSteps: BALL_STEPS }); vaRenderResult(); } });
+  $va('vm-view').addEventListener('change', () => { if (va.F.length && va.ph) { va.result = VA.measure(va.F, va.ph, { view: $va('vm-view').value, hand: state.handedness, heightCm: state.height, ball: va.ball, lclub: state.lclub, stdBallRel: vaStdBallRel(), ballSteps: BALL_STEPS }); vaRecord(); vaRenderResult(); } });
   $va('vm-run').addEventListener('click', vaRun);
   $va('vm-ball').addEventListener('click', () => {
     va.picking = !va.picking;
@@ -3689,7 +3913,7 @@ function vaInit() {
     $va('vm-stage').classList.remove('picking');
     $va('vm-ball-txt').textContent = '設定しました（ボール位置・ハンドファースト・手元の高さも診断します）';
     vaStatus('ボールの位置を設定しました。');
-    if (va.F.length && va.ph) { va.result = VA.measure(va.F, va.ph, { view: $va('vm-view').value, hand: state.handedness, heightCm: state.height, ball: va.ball, lclub: state.lclub, stdBallRel: vaStdBallRel(), ballSteps: BALL_STEPS }); vaRenderResult(); }
+    if (va.F.length && va.ph) { va.result = VA.measure(va.F, va.ph, { view: $va('vm-view').value, hand: state.handedness, heightCm: state.height, ball: va.ball, lclub: state.lclub, stdBallRel: vaStdBallRel(), ballSteps: BALL_STEPS }); vaRecord(); vaRenderResult(); }
     vaDraw();
   });
   $va('vm-seek').addEventListener('input', (e) => { v.currentTime = +e.target.value; });
