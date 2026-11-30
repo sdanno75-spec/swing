@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1120" />
+<title>スイング撮影ガイド v1.0.0</title>
+<style>
+  :root {
+    --bg: #0b1120; --panel: #111a2e; --line: #334155; --text: #f1f5f9; --muted: #94a3b8;
+    --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444; --guide: #facc15;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #000; color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; font-size: 14px; overflow: hidden; }
+  button, select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 12px; }
+  button.on { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.15); font-weight: 700; }
+  button:disabled { opacity: .4; }
+  svg.ic { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  /* 上部バー */
+  #top { padding: calc(env(safe-area-inset-top) + 6px) 10px 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+    background: var(--bg); border-bottom: 1px solid var(--line); position: relative; z-index: 5; }
+  #top .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  #top .seg button { border: 0; border-radius: 0; padding: 7px 10px; background: rgba(17,26,46,.85); }
+  #top .seg button.on { background: rgba(56,189,248,.25); }
+  #top select { padding: 7px 8px; background: rgba(17,26,46,.85); }
+  .back-link { color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: 13px; background: rgba(17,26,46,.85); }
+  #title { font-weight: 700; color: var(--accent); font-size: 13px; margin-right: 4px; }
+
+  /* 画面（カメラ／再生） */
+  #stage { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; background: #000; }
+  #frame { position: relative; }
+  #frame video { width: 100%; height: 100%; display: block; background: #000; }
+  #guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #msg { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 4;
+    text-align: center; font-size: 13px; line-height: 1.5; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #count { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 6;
+    font-size: 120px; font-weight: 800; color: #fff; text-shadow: 0 4px 20px #000; pointer-events: none; }
+  #rec-badge { position: absolute; top: 40px; right: 12px; z-index: 6; display: none;
+    background: var(--danger); color: #fff; font-weight: 800; padding: 4px 10px; border-radius: 999px; font-size: 13px; }
+  #level { position: absolute; left: 12px; bottom: 56px; z-index: 4; display: none; background: rgba(0,0,0,.55);
+    border-radius: 10px; padding: 6px 10px; font-size: 12px; }
+  #level .bar { width: 120px; height: 8px; border-radius: 4px; background: #334155; position: relative; margin-top: 4px; }
+  #level .dot { position: absolute; top: -3px; width: 14px; height: 14px; border-radius: 50%; background: var(--warn); left: 53px; }
+
+  /* 下部操作 */
+  #bottom { padding: 10px 12px calc(env(safe-area-inset-bottom) + 12px); background: var(--bg); border-top: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  #btn-rec { width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff; background: var(--danger); padding: 0; }
+  #btn-rec.stop { background: #fff; border-color: var(--danger); }
+  #btn-rec.stop::after { content: ''; display: block; width: 26px; height: 26px; margin: auto; background: var(--danger); border-radius: 4px; }
+  .small { font-size: 12px; color: var(--muted); }
+  #review-bar input[type=range] { flex: 1; accent-color: var(--accent); }
+  #sheet { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.6); display: none; align-items: flex-end; }
+  #sheet .card { background: var(--bg); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; padding: 18px 16px calc(env(safe-area-inset-bottom) + 18px);
+    width: 100%; max-height: 80vh; overflow-y: auto; line-height: 1.7; }
+  #sheet h2 { font-size: 16px; margin-bottom: 8px; color: var(--accent); }
+  #sheet li { margin-left: 18px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span id="title">スイング撮影ガイド <span class="small">v1.0.0</span></span>
+    <div class="seg" id="seg-view">
+      <button data-v="faceon" class="on">正面</button>
+      <button data-v="dtl">後方（飛球線）</button>
+    </div>
+    <div class="seg" id="seg-hand">
+      <button data-v="Left" class="on">左打ち</button>
+      <button data-v="Right">右打ち</button>
+    </div>
+    <select id="club" aria-label="番手">
+      <option value="1W">ドライバー</option><option value="5W">5W</option><option value="3U">3U</option><option value="4U">4U</option>
+      <option value="6I">6I</option><option value="7I" selected>7I</option><option value="8I">8I</option><option value="9I">9I</option>
+      <option value="PW">PW</option><option value="UW">UW</option><option value="54">54°</option><option value="58">58°</option>
+    </select>
+    <a href="../" class="back-link">シミュレーターへ</a>
+    <button id="btn-help" aria-label="撮り方"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14"/><path d="M12 17h.01"/></svg></button>
+  </div>
+
+  <div id="stage">
+    <div id="frame">
+      <video id="live" playsinline muted autoplay></video>
+      <video id="playback" playsinline class="hidden"></video>
+      <svg id="guide" viewBox="0 0 100 178" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <div id="msg"></div>
+    <div id="count">3</div>
+    <div id="rec-badge">REC 0.0</div>
+    <div id="level"><span id="level-txt">水平</span><div class="bar"><div class="dot" id="level-dot"></div></div></div>
+  </div>
+
+  <div id="bottom">
+    <!-- 撮影モード -->
+    <div id="shoot-bar">
+      <div class="row">
+        <button id="btn-cam"><svg class="ic" viewBox="0 0 24 24"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="4"/></svg> カメラを起動</button>
+        <button id="btn-rec" aria-label="録画" disabled></button>
+        <button id="btn-load"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M10 9l5 3-5 3z"/></svg> 動画を開く</button>
+      </div>
+      <div class="row small">
+        <label>待ち時間 <select id="wait"><option value="3">3 秒</option><option value="5" selected>5 秒</option><option value="10">10 秒</option></select></label>
+        <label>録画 <select id="dur"><option value="5">5 秒</option><option value="7" selected>7 秒</option><option value="10">10 秒</option><option value="0">手で止める</option></select></label>
+        <button id="btn-level" class="small">水平チェック</button>
+        <button id="btn-guide" class="on small">枠を表示</button>
+      </div>
+    </div>
+    <!-- 確認モード -->
+    <div id="review-bar" class="hidden">
+      <div class="row">
+        <button id="rv-back">-1コマ</button>
+        <button id="rv-play">再生</button>
+        <button id="rv-fwd">+1コマ</button>
+        <button id="rv-slow" class="on">スロー</button>
+        <button id="rv-guide" class="on">枠</button>
+      </div>
+      <div class="row"><input type="range" id="rv-seek" min="0" max="1000" value="0" /><span id="rv-time" class="small">0.00 s</span></div>
+      <div class="row">
+        <button id="rv-save"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg> 保存する</button>
+        <button id="rv-retake">撮り直す</button>
+      </div>
+      <div id="rv-name" class="row small"></div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="file" accept="video/*" class="hidden" />
+
+<div id="sheet"><div class="card">
+  <h2>撮り方（この枠に入れてね）</h2>
+  <ul>
+    <li><b>正面</b>：体の正面に立つ。ボールと体の真ん中に向けて、胸〜手元の高さ。距離は約 3 m。</li>
+    <li><b>後方（飛球線）</b>：ボールの後ろ、目標方向に向けて。手元の高さ。距離は約 3 m。</li>
+    <li>黄色の線の人の形に体を合わせ、<b>足を地面の線</b>、<b>ボールを丸印</b>に。</li>
+    <li>上の点線より下に、トップのクラブが収まる距離まで下がる。</li>
+    <li>スマホは<b>縦向き</b>で三脚などに固定。「水平チェック」で緑になるように。</li>
+    <li>スロー撮影ができる場合は、スマホのカメラアプリのスロー（120/240 fps）で撮り、ここの「動画を開く」で枠と合っているか確認するのが一番きれいです。</li>
+    <li>1 スイングずつ。録画を押すと待ち時間のあとに自動で撮影が始まり、決めた秒数で止まります。</li>
+    <li>保存した動画は、シミュレーターのフォルダ（golf-3d-sim）に入れてファイル名を教えてください。</li>
+  </ul>
+  <div class="row" style="margin-top:12px;"><button id="sheet-close">閉じる</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const st = { view: 'faceon', hand: 'Left', club: '7I', stream: null, recorder: null, chunks: [], blob: null, blobType: '',
+             fileName: '', recStart: 0, timer: null, mode: 'shoot', guideOn: true, rvGuide: true, wakeLock: null };
+
+// ---------- 枠（ガイド）の絵：縦 9:16 の座標（幅 100 × 高さ 178）で描く ----------
+// 番手ごとのボール位置（スタンス中央から目標側への割合。シミュレーターの標準に合わせる）
+const BALL_OFFSET = { '1W': 0.72, '5W': 0.5, '3U': 0.38, '4U': 0.42, '6I': 0.42, '7I': 0.36, '8I': 0.24,
+                      '9I': 0.32, 'PW': 0.26, 'UW': 0.25, '54': 0.27, '58': 0.14 };
+const STANCE_HALF = { '1W': 15, '5W': 14, '3U': 13, '4U': 13, '6I': 12, '7I': 12, '8I': 11.5, '9I': 11.5, 'PW': 11, 'UW': 11, '54': 10.5, '58': 10.5 };
+
+function guideSvg() {
+  const G = 'stroke="#facc15" fill="none" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"';
+  const D = 'stroke="#facc15" fill="none" stroke-width="0.5" stroke-dasharray="2 1.5"';
+  const T = (x, y, s, a = 'middle') => `<text x="${x}" y="${y}" font-size="3.2" fill="#fef08a" text-anchor="${a}" stroke="#000" stroke-width="0.6" paint-order="stroke">${s}</text>`;
+  const groundY = 150;
+  let body = '';
+  // 共通：地面の線・上の余白線
+  let ballSide = 0;   // 地面の説明はボールと反対側に置く
+  body += `<line x1="4" y1="${groundY}" x2="96" y2="${groundY}" ${G}/>`;
+  body += `<line x1="4" y1="14" x2="96" y2="14" ${D}/>` + T(50, 11, 'トップのクラブがこの線より下に収まるように', 'middle');
+
+  if (st.view === 'faceon') {
+    // 正面：右打ちは目標が画面の右、左打ちは画面の左。リード足（目標側）にボールが寄る
+    const dir = st.hand === 'Right' ? 1 : -1;
+    const half = STANCE_HALF[st.club];
+    const ballX = 50 + dir * half * BALL_OFFSET[st.club];
+    ballSide = ballX;
+    body += `<circle cx="50" cy="56" r="7" ${G}/>` + T(50 + 10, 52, '頭', 'start');
+    body += `<rect x="40" y="46" width="20" height="21" rx="3" ${D}/>`;
+    body += `<path d="M50 63 L50 100" ${G}/>`;                         // 背骨
+    body += `<path d="M37 72 L63 72" ${G}/>`;                          // 肩
+    body += `<path d="M37 72 L${48 + dir} 108 M63 72 L${52 + dir} 108" ${G}/>`; // 腕
+    body += `<path d="M42 100 L58 100" ${G}/>`;                        // 骨盤
+    body += `<path d="M42 100 L${50 - half} ${groundY} M58 100 L${50 + half} ${groundY}" ${G}/>`; // 脚
+    body += `<path d="M${50 + dir} 108 L${ballX} ${groundY - 3}" stroke="#facc15" stroke-width="0.6" fill="none"/>`; // クラブ
+    body += `<circle cx="${ballX}" cy="${groundY - 1.6}" r="1.8" stroke="#fff" stroke-width="0.7" fill="none"/>`;
+    body += T(ballX, groundY + 10, 'ボール', 'middle');
+    body += T(50 + dir * 40, 132, dir > 0 ? '目標 →' : '← 目標', 'middle');
+  } else {
+    // 後方：右打ちは人が画面の左・ボールは右。左打ちは反対
+    const m = (x) => (st.hand === 'Right' ? x : 100 - x);
+    const ballX = m(70);
+    ballSide = ballX;
+    body += `<circle cx="${m(46)}" cy="${60}" r="6.5" ${G}/>` + T(m(46), 50, '頭', 'middle');
+    body += `<path d="M${m(43)} 68 L${m(30)} 101" ${G}/>`;                 // 背骨（前傾）
+    body += `<path d="M${m(30)} 101 L${m(36)} 126 L${m(35)} ${groundY}" ${G}/>`; // 脚
+    body += `<path d="M${m(43)} 70 L${m(49)} 108" ${G}/>`;                 // 腕
+    body += `<path d="M${m(49)} 108 L${ballX} ${groundY - 3}" stroke="#facc15" stroke-width="0.6" fill="none"/>`; // クラブ
+    body += `<path d="M${m(30)} 101 L${m(30)} ${groundY}" ${D}/>` + T(m(24), 120, 'お尻の線', 'middle');
+    body += `<circle cx="${ballX}" cy="${groundY - 1.6}" r="1.8" stroke="#fff" stroke-width="0.7" fill="none"/>`;
+    body += T(ballX, groundY + 10, 'ボール', 'middle');
+    body += `<line x1="${ballX}" y1="${groundY - 2}" x2="${m(60)}" y2="96" ${D}/>` + T(m(62), 92, '目標方向', 'middle');
+  }
+  body += ballSide > 50 ? T(5, groundY + 5, '地面（足をこの線に）', 'start') : T(95, groundY + 5, '地面（足をこの線に）', 'end');
+  return body;
+}
+function drawGuide() {
+  const show = st.mode === 'shoot' ? st.guideOn : st.rvGuide;
+  $('guide').innerHTML = show ? guideSvg() : '';
+}
+
+// ---------- 画面の大きさ：映像の縦横比を保って枠と重ねる ----------
+function fitFrame() {
+  const v = st.mode === 'shoot' ? $('live') : $('playback');
+  const vw = v.videoWidth || 1080, vh = v.videoHeight || 1920;
+  const area = $('stage').getBoundingClientRect();
+  const s = Math.min(area.width / vw, area.height / vh);
+  $('frame').style.width = Math.floor(vw * s) + 'px';
+  $('frame').style.height = Math.floor(vh * s) + 'px';
+  $('msg').textContent = st.mode === 'shoot' && st.stream && vw > vh
+    ? 'スマホを縦向きにしてください（縦向きの方が全身とクラブが大きく写ります）' : $('msg').textContent;
+}
+window.addEventListener('resize', fitFrame);
+
+function setMsg(t) { $('msg').textContent = t; }
+
+// ---------- カメラ ----------
+async function startCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setMsg('このブラウザではカメラを使えません。https のページで開いているか確認してください。「動画を開く」で撮った動画の確認はできます。');
+    return;
+  }
+  try {
+    stopCamera();
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } }
+    });
+    st.stream = stream;
+    $('live').srcObject = stream;
+    await $('live').play().catch(() => {});
+    $('btn-rec').disabled = false;
+    $('btn-cam').textContent = 'カメラ切替なし（起動中）';
+    const s = stream.getVideoTracks()[0].getSettings();
+    setMsg(`黄色の人の形に体を合わせて、録画を押してください（${s.width || '?'}×${s.height || '?'}・${s.frameRate ? Math.round(s.frameRate) : '?'} fps）`);
+    try { st.wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) { /* 画面の消灯防止は使えなくてもよい */ }
+    setTimeout(fitFrame, 300);
+  } catch (e) {
+    setMsg('カメラを起動できませんでした（' + (e.name || 'エラー') + '）。ブラウザの設定でカメラを許可してください。');
+  }
+}
+function stopCamera() {
+  if (st.stream) st.stream.getTracks().forEach(t => t.stop());
+  st.stream = null;
+}
+
+// ---------- 録画 ----------
+function pickMime() {
+  const list = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  for (const t of list) if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) return t;
+  return '';
+}
+function stamp() {
+  const d = new Date(), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+async function countdown(sec) {
+  const el = $('count');
+  el.style.display = 'flex';
+  for (let i = sec; i > 0; i--) { el.textContent = i; await new Promise(r => setTimeout(r, 1000)); if (st.cancelCount) break; }
+  el.style.display = 'none';
+}
+async function onRecButton() {
+  if (st.recorder && st.recorder.state === 'recording') { st.recorder.stop(); return; }
+  if (!st.stream) return;
+  if (!window.MediaRecorder) { setMsg('このブラウザは録画に対応していません。スマホのカメラアプリで撮って「動画を開く」で確認してください。'); return; }
+  $('btn-rec').disabled = true;
+  st.cancelCount = false;
+  await countdown(parseInt($('wait').value, 10));
+  const mime = pickMime();
+  st.chunks = [];
+  try {
+    st.recorder = new MediaRecorder(st.stream, mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : undefined);
+  } catch (e) {
+    st.recorder = new MediaRecorder(st.stream);
+  }
+  st.blobType = st.recorder.mimeType || mime || 'video/webm';
+  st.recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size) st.chunks.push(ev.data); };
+  st.recorder.onstop = finishRecording;
+  st.recorder.start(250);
+  st.recStart = performance.now();
+  $('btn-rec').disabled = false;
+  $('btn-rec').classList.add('stop');
+  $('rec-badge').style.display = 'block';
+  setMsg('撮影中…スイングしてください');
+  const dur = parseInt($('dur').value, 10);
+  st.timer = setInterval(() => {
+    const el = (performance.now() - st.recStart) / 1000;
+    $('rec-badge').textContent = 'REC ' + el.toFixed(1);
+    if (dur > 0 && el >= dur && st.recorder.state === 'recording') st.recorder.stop();
+  }, 100);
+}
+function finishRecording() {
+  clearInterval(st.timer);
+  $('rec-badge').style.display = 'none';
+  $('btn-rec').classList.remove('stop');
+  const ext = st.blobType.includes('mp4') ? 'mp4' : 'webm';
+  st.blob = new Blob(st.chunks, { type: st.blobType });
+  const viewName = st.view === 'faceon' ? '正面' : '後方';
+  const handName = st.hand === 'Left' ? '左' : '右';
+  st.fileName = `swing_${stamp()}_${st.club}_${viewName}_${handName}.${ext}`;
+  openReview(URL.createObjectURL(st.blob), true);
+}
+
+// ---------- 確認（再生）モード ----------
+function openReview(url, recorded) {
+  st.mode = 'review';
+  const v = $('playback');
+  v.src = url;
+  v.playbackRate = $('rv-slow').classList.contains('on') ? 0.25 : 1;
+  v.classList.remove('hidden');
+  $('live').classList.add('hidden');
+  $('shoot-bar').classList.add('hidden');
+  $('review-bar').classList.remove('hidden');
+  $('rv-save').classList.toggle('hidden', !recorded);
+  $('rv-name').textContent = recorded ? st.fileName : '開いた動画を枠と重ねて確認しています';
+  setMsg('枠と体・ボールの位置が合っているか確認してください');
+  v.onloadedmetadata = () => { fitFrame(); v.currentTime = 0; };
+  drawGuide();
+}
+function closeReview() {
+  st.mode = 'shoot';
+  const v = $('playback');
+  v.pause();
+  v.classList.add('hidden');
+  $('live').classList.remove('hidden');
+  $('shoot-bar').classList.remove('hidden');
+  $('review-bar').classList.add('hidden');
+  setMsg(st.stream ? '黄色の人の形に体を合わせて、録画を押してください' : '「カメラを起動」を押してください');
+  drawGuide();
+  fitFrame();
+}
+const FRAME = 1 / 30;
+$('rv-play').onclick = () => { const v = $('playback'); if (v.paused) { v.play(); $('rv-play').textContent = '一時停止'; } else { v.pause(); $('rv-play').textContent = '再生'; } };
+$('rv-back').onclick = () => { const v = $('playback'); v.pause(); v.currentTime = Math.max(0, v.currentTime - FRAME); };
+$('rv-fwd').onclick = () => { const v = $('playback'); v.pause(); v.currentTime = Math.min(v.duration || 0, v.currentTime + FRAME); };
+$('rv-slow').onclick = (e) => { e.target.classList.toggle('on'); $('playback').playbackRate = e.target.classList.contains('on') ? 0.25 : 1; };
+$('rv-guide').onclick = (e) => { st.rvGuide = !st.rvGuide; e.target.classList.toggle('on', st.rvGuide); drawGuide(); };
+$('rv-seek').oninput = (e) => { const v = $('playback'); if (v.duration) { v.pause(); v.currentTime = v.duration * e.target.value / 1000; } };
+$('playback').ontimeupdate = () => {
+  const v = $('playback');
+  $('rv-time').textContent = v.currentTime.toFixed(2) + ' s';
+  if (v.duration) $('rv-seek').value = Math.round(1000 * v.currentTime / v.duration);
+};
+$('playback').onended = () => { $('rv-play').textContent = '再生'; };
+$('rv-retake').onclick = closeReview;
+$('rv-save').onclick = async () => {
+  if (!st.blob) return;
+  const file = new File([st.blob], st.fileName, { type: st.blobType });
+  // スマホでは共有シートから「ビデオを保存」できる。使えなければダウンロード
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: st.fileName }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(st.blob);
+  a.download = st.fileName;
+  document.body.appendChild(a); a.click(); a.remove();
+};
+
+// ---------- 動画を開く（スマホのカメラで撮ったスロー動画の確認用） ----------
+$('btn-load').onclick = () => $('file').click();
+$('file').onchange = (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  st.blob = null;
+  openReview(URL.createObjectURL(f), false);
+  e.target.value = '';
+};
+
+// ---------- 水平チェック（スマホの傾きセンサー） ----------
+function onOrient(ev) {
+  // 縦向きで立てたとき：beta ≒ 90（前後の傾き）、gamma ≒ 0（左右の傾き）
+  const roll = ev.gamma || 0, pitch = (ev.beta || 0) - 90;
+  const ok = Math.abs(roll) < 3 && Math.abs(pitch) < 8;
+  $('level-txt').textContent = ok ? '水平 OK' : `左右 ${roll.toFixed(0)}° / 前後 ${pitch.toFixed(0)}°`;
+  $('level-txt').style.color = ok ? 'var(--ok)' : 'var(--warn)';
+  const x = Math.max(0, Math.min(106, 53 + roll * 4));
+  $('level-dot').style.left = x + 'px';
+  $('level-dot').style.background = ok ? 'var(--ok)' : 'var(--warn)';
+}
+$('btn-level').onclick = async () => {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const r = await DeviceOrientationEvent.requestPermission();
+      if (r !== 'granted') { setMsg('傾きセンサーが許可されませんでした'); return; }
+    }
+    window.addEventListener('deviceorientation', onOrient);
+    $('level').style.display = 'block';
+    $('btn-level').classList.add('on');
+  } catch (e) { setMsg('この端末では水平チェックを使えません'); }
+};
+
+// ---------- 上部の切り替え ----------
+function segBind(id, key) {
+  $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+    st[key] = b.dataset.v;
+    $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    drawGuide();
+  });
+}
+segBind('seg-view', 'view');
+segBind('seg-hand', 'hand');
+$('club').onchange = (e) => { st.club = e.target.value; drawGuide(); };
+$('btn-guide').onclick = (e) => { st.guideOn = !st.guideOn; e.target.classList.toggle('on', st.guideOn); drawGuide(); };
+$('btn-cam').onclick = startCamera;
+$('btn-rec').onclick = onRecButton;
+$('btn-help').onclick = () => { $('sheet').style.display = 'flex'; };
+$('sheet-close').onclick = () => { $('sheet').style.display = 'none'; };
+$('live').addEventListener('loadedmetadata', fitFrame);
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && st.stream && !st.wakeLock) { try { st.wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+});
+
+drawGuide();
+fitFrame();
+setMsg('「カメラを起動」を押してください。黄色の枠に体・足・ボールを合わせて撮ります。');
+</script>
+</body>
+</html>

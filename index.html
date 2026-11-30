@@ -1,0 +1,3169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0f172a" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Swing Lab" />
+<title>Golf 3D Swing Lab v4.7.0 (Human-Range Physics & Inverse Swing Consultant)</title>
+<style>
+  :root {
+    --bg-dark: #0f172a;
+    --bg-panel: #1e293b;
+    --bg-card: #0b1120;
+    --border: #334155;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-strong: #0284c7;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --purple: #c084fc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    height: 100vh;
+    display: grid;
+    grid-template-rows: 48px 1fr 168px;
+    grid-template-columns: 1fr 405px;
+    overflow: hidden;
+    font-size: 13px;
+  }
+
+  /* 1. トップバー */
+  header {
+    grid-column: 1 / 3;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    gap: 10px;
+  }
+  header { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+  .header-group { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
+  header button, header select, .btn-link { white-space: nowrap; }
+  #preset-select { max-width: 170px; }
+  #camera-select { max-width: 132px; }
+  header button, header select, header .btn-link { padding: 5px 7px; }
+  header { gap: 6px; padding: 0 10px; }
+  .app-title .ver { font-weight: 500; color: var(--text-muted); }
+  .btn-link { display: inline-block; text-decoration: none; color: var(--text-main); background: var(--bg-card); border: 1px solid var(--purple);
+    border-radius: 5px; padding: 5px 9px; font-size: 12px; }
+  .btn-link:hover { background: rgba(192, 132, 252, 0.18); }
+  .app-title { font-weight: 700; font-size: 14px; color: var(--accent); margin-right: 6px; }
+  button, select {
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 9px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  button:hover, select:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent-strong); border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { background: var(--accent); color: #0f172a; }
+  button.active { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+  /* 2. メイン3Dビューポート */
+  #viewport-wrap {
+    position: relative;
+    background: radial-gradient(circle at center, #172554 0%, #090d16 100%);
+    overflow: hidden;
+  }
+  #three-canvas { width: 100%; height: 100%; display: block; }
+  .hud-overlay-top {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .strike-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 13px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(4px);
+  }
+  .strike-clean { border-color: var(--success); color: var(--success); }
+  .strike-warn { border-color: var(--warning); color: var(--warning); }
+  .strike-danger { border-color: var(--danger); color: var(--danger); }
+
+  .legend-box {
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+  .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+
+  .timeline-bar {
+    position: absolute;
+    bottom: 12px;
+    left: 14px;
+    right: 14px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    backdrop-filter: blur(4px);
+  }
+  .timeline-bar input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+  .time-label { font-variant-numeric: tabular-nums; font-size: 12px; min-width: 125px; text-align: right; color: var(--accent); }
+
+  /* 3. 右サイドバー */
+  aside {
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-card);
+  }
+  .tab-btn {
+    border: none;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    padding: 9px 2px;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: transparent;
+    white-space: nowrap;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(56, 189, 248, 0.08); font-weight: 600; }
+  .tab-btn.consult-tab { color: var(--purple); }
+  .tab-btn.consult-tab.active { color: #e9d5ff; border-bottom-color: var(--purple); background: rgba(192, 132, 252, 0.14); }
+
+  .tab-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 11px;
+    display: none;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .tab-content.active { display: flex; }
+
+  .param-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .param-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    gap: 6px;
+  }
+  .param-title { font-weight: 600; font-size: 12px; display: flex; align-items: center; gap: 5px; }
+  .param-val { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; font-size: 12px; }
+  .lock-btn {
+    padding: 2px 6px;
+    font-size: 11px;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, 0.12);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .lock-btn.locked {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: var(--warning);
+    color: var(--warning);
+    font-weight: 700;
+  }
+  input[type="range"].slider { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .param-desc { font-size: 11px; color: var(--text-muted); margin-top: 3px; line-height: 1.45; }
+
+  /* コンサルティング処方箋カード */
+  .rx-card {
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .rx-card.rx-gear { border-left-color: var(--warning); }
+  .rx-card.rx-power { border-left-color: var(--danger); }
+  .rx-card.rx-tech { border-left-color: var(--success); }
+  .rx-card.rx-hybrid { border-left-color: var(--purple); background: rgba(88, 28, 135, 0.14); }
+  .rx-title { font-weight: 700; font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .rx-badge { font-size: 10.5px; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.08); }
+  .rx-body { font-size: 11.5px; line-height: 1.5; color: #e2e8f0; }
+  .rx-metrics { font-size: 11px; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .rx-apply-btn {
+    align-self: flex-end;
+    padding: 4px 10px;
+    font-size: 11px;
+    background: rgba(56, 189, 248, 0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .rx-apply-btn:hover { background: var(--accent); color: #0f172a; }
+
+  .sidebar-footer {
+    padding: 9px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-card);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .opt-row { display: flex; gap: 6px; }
+  .opt-row select { flex: 1; }
+  .opt-status { font-size: 11px; color: var(--success); min-height: 15px; }
+
+  /* 4. 下部ドック：トラックマン風モニタリングパネル */
+  footer {
+    grid-column: 1 / 3;
+    background: #090e1a;
+    border-top: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .tm-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+  .tm-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 7px;
+    flex: 1;
+  }
+  .tm-tile {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .tm-tile.highlight-blue { border-color: rgba(56, 189, 248, 0.55); background: rgba(2, 132, 199, 0.14); }
+  .tm-tile.highlight-green { border-color: rgba(34, 197, 94, 0.55); background: rgba(22, 163, 74, 0.12); }
+  .tm-label { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.3px; }
+  .tm-value-row { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+  .tm-val { font-size: 15.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tm-unit { font-size: 10.5px; color: var(--text-muted); font-weight: 400; }
+  .tm-delta { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .delta-pos { color: var(--success); }
+  .delta-neg { color: var(--danger); }
+  .delta-neu { color: var(--text-muted); }
+
+  /* 鍵アイコン（線のSVG） */
+  .lock-btn { display: inline-flex; align-items: center; gap: 4px; }
+  .lock-btn svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* 人間の可動域チェック */
+  .rom-card { border-color: rgba(34, 197, 94, 0.45); }
+  .rom-card.rom-warn { border-color: rgba(245, 158, 11, 0.6); }
+  .rom-card.rom-over { border-color: rgba(239, 68, 68, 0.7); }
+  .rom-list { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; font-size: 11px; margin-top: 4px; }
+  .rom-list .rl { color: var(--text-muted); }
+  .rom-list .rv { font-variant-numeric: tabular-nums; text-align: right; color: var(--text-main); }
+  .rom-list .rs { font-size: 10.5px; font-weight: 700; text-align: right; min-width: 44px; }
+  .rs.ok { color: var(--success); }
+  .rs.warn { color: var(--warning); }
+  .rs.over { color: var(--danger); }
+  .rom-summary { font-size: 11.5px; font-weight: 700; }
+
+  /* かんたんシミュレーター */
+  .easy-reset { padding: 2px 8px; font-size: 11px; color: var(--text-muted); }
+  .easy-group { font-size: 11px; font-weight: 700; color: var(--accent); margin-top: 4px; letter-spacing: 0.5px; }
+  .easy-card .param-title { margin-bottom: 6px; }
+  .seg { display: grid; gap: 4px; }
+  .seg-btn { padding: 5px 2px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); }
+  .seg-btn.on { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .easy-res { border-color: rgba(56, 189, 248, 0.55); position: sticky; top: 0; z-index: 2; }
+  .easy-res-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 1px 0; }
+  .easy-res-row span { color: var(--text-muted); white-space: nowrap; }
+  .easy-res-row b { text-align: right; font-variant-numeric: tabular-nums; }
+  .easy-tips { margin: 6px 0 0 16px; font-size: 11.5px; line-height: 1.5; color: #e2e8f0; }
+  .easy-tips li { margin-bottom: 2px; }
+  .easy-opt { display: flex; gap: 6px; margin-top: 8px; }
+  .easy-opt select { flex: 1; }
+
+  /* 何を何に変えたか パネル */
+  #change-panel { position: absolute; top: 12px; right: 12px; width: min(380px, 62%); max-height: calc(100% - 90px); overflow-y: auto;
+    background: rgba(11, 17, 32, 0.96); border: 1px solid var(--purple); border-radius: 8px; padding: 10px 12px; z-index: 8;
+    display: none; font-size: 12px; line-height: 1.5; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  .cp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; color: #e9d5ff; font-size: 13px; }
+  .cp-head button { padding: 2px 8px; font-size: 11px; }
+  .cp-sec { margin-top: 8px; font-size: 11px; font-weight: 700; color: var(--accent); }
+  .cp-res { display: flex; justify-content: space-between; gap: 8px; }
+  .cp-res span { color: var(--text-muted); }
+  .cp-item { border-top: 1px solid var(--border); padding: 5px 0; }
+  .cp-name { font-weight: 700; }
+  .cp-name b { color: var(--warning); }
+  .cp-nums { color: var(--text-muted); font-size: 11px; }
+  .cp-eff { font-size: 11px; font-weight: 600; }
+  .cp-eff.up { color: var(--success); }
+  .cp-eff.down { color: var(--danger); }
+  .cp-none { color: var(--text-muted); }
+  .cp-note { margin-top: 6px; font-size: 10.5px; color: var(--text-muted); }
+
+  /* スマホ（iPhone）向け：3D → テレメトリ → 操作パネルの順に縦に並べる */
+  @media (max-width: 820px) {
+    body { display: flex; flex-direction: column; height: auto; min-height: 100dvh; overflow-x: hidden; overflow-y: auto; font-size: 13px; }
+    header { position: sticky; top: 0; z-index: 30; height: 46px; flex-shrink: 0; padding: 0 8px; justify-content: flex-start; gap: 6px;
+      padding-top: env(safe-area-inset-top); height: calc(46px + env(safe-area-inset-top)); }
+    .app-title { font-size: 12px; }
+    .app-title .ver { display: none; }
+    header .header-group:nth-child(2) { order: -1; }   /* スマホでは再生ボタンを先頭に */
+    .timeline-bar > span:first-child { display: none; }
+    .tab-btn { font-size: 10.5px; }
+    header button, header select, .btn-link { padding: 6px 8px; font-size: 12px; }
+    #preset-select { max-width: 170px; }
+    #viewport-wrap { order: 1; height: 52dvh; min-height: 300px; flex-shrink: 0; }
+    footer { order: 2; padding: 6px 8px; }
+    aside { order: 3; border-left: none; border-top: 1px solid var(--border); overflow: visible; }
+    .tm-header { flex-direction: column; align-items: flex-start; gap: 2px; font-size: 10.5px; }
+    .tm-grid { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .tm-tile { padding: 4px 6px; }
+    .tm-val { font-size: 14px; }
+    .tm-label { font-size: 9.5px; }
+    .tabs { position: sticky; top: calc(46px + env(safe-area-inset-top)); z-index: 20; }
+    .tab-btn { font-size: 11px; padding: 10px 1px; }
+    .tab-content { flex: none; overflow: visible; }
+    .easy-res { position: static; }
+    .sidebar-footer { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .legend-box { display: none; }
+    .strike-badge { font-size: 11px; padding: 4px 8px; }
+    .hud-overlay-top { top: 8px; left: 8px; right: 8px; }
+    .timeline-bar { left: 8px; right: 8px; bottom: 8px; padding: 6px 10px; }
+    .time-label { min-width: 0; font-size: 11px; }
+    #change-panel { top: 44px; left: 8px; right: 8px; width: auto; max-height: calc(100% - 100px); }
+    input[type="range"].slider { height: 28px; }   /* 指で動かしやすく */
+    .seg-btn { padding: 8px 2px; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- 1. トップコントロールバー -->
+  <header>
+    <div class="header-group">
+      <span class="app-title">SWING LAB <span class="ver">v4.7.0</span></span>
+      <select id="preset-select" title="実験プリセット">
+        <option value="baseline">基準ショット（支点固定・標準）</option>
+        <option value="chaos">実験①-B：支点ズレ（カオス軌道）</option>
+        <option value="light_club">実験②-A：軽量・長尺クラブ仕様</option>
+        <option value="heavy_club">実験②-B：重量・短尺クラブ仕様</option>
+        <option value="late_release">実験③-A：タメ維持＋肘伸展（Late Release）</option>
+        <option value="early_release">実験③-B：早期リリース（Casting）</option>
+        <option value="elbow_fold_whip">実験④：深い肘畳み＋直前伸展ムチ効果</option>
+      </select>
+      <button id="btn-handedness" class="active" title="打席の切り替え">左打ち</button>
+      <select id="camera-select" title="カメラ視点">
+        <option value="free">視点: 自由（3D俯瞰）</option>
+        <option value="dtl">視点: 飛球線後方 (DTL)</option>
+        <option value="faceon">視点: 正面 (Face On)</option>
+        <option value="top">視点: 真上 (Top View)</option>
+        <option value="impact">視点: インパクト拡大</option>
+      </select>
+    </div>
+    <div class="header-group">
+      <button id="btn-shot" class="primary" title="アドレスから1球打ち直す">打つ</button>
+      <button id="btn-play" title="再生／一時停止">一時停止</button>
+      <button id="btn-slow" title="スイングとボールをゆっくり再生">スロー</button>
+      <button id="btn-follow" class="active" title="インパクト後、カメラがボールを追いかける">ボール追従</button>
+      <button id="btn-set-ghost" title="今のスイングを比較用の点線（ゴースト）として保存し、下のテレメトリで差を表示">比較用に保存</button>
+      <button id="btn-reset-all" title="スイング・構え・クラブの数値を初期値に戻します（番手と打席はそのまま）">初期設定</button>
+      <a id="link-camera" class="btn-link" href="swing-camera/" target="_blank" rel="noopener" title="スマホでスイングを撮る（枠つき撮影ガイド）">撮影ガイド</a>
+    </div>
+  </header>
+
+  <!-- 2. メイン3Dビューポート -->
+  <div id="viewport-wrap">
+    <canvas id="three-canvas"></canvas>
+    <div id="change-panel"></div>
+    <div class="hud-overlay-top">
+      <div id="strike-badge" class="strike-badge strike-clean">
+        打点判定: クリーンヒット (Low Point: +2.0 cm / 打点高さ: 5.0 mm)
+      </div>
+      <div class="legend-box">
+        <div><span class="legend-dot" style="background:#38bdf8;"></span>現在ヘッド軌道 & 弾道（実線） / <span class="legend-dot" style="background:#94a3b8;"></span>基準ゴースト（破線）</div>
+        <div><span class="legend-dot" style="background:#22c55e;"></span>インパクトゾーン（立体チューブ） / <span class="legend-dot" style="background:#a855f7;"></span>肘関節 / <span class="legend-dot" style="background:#ef4444;"></span>グリップ力 F</div>
+        <div><span class="legend-dot" style="background:#e2e8f0;"></span>人体（両腕・肩・骨盤・脚）は人間の可動域の範囲で動きます</div>
+      </div>
+    </div>
+    <div class="timeline-bar">
+      <span style="font-size:11px; color:var(--text-muted);">スイング時間軸</span>
+      <input type="range" id="time-scrubber" min="0" max="1" step="0.002" value="0.5" />
+      <span id="time-label" class="time-label">t = 0.000 s (トップ)</span>
+    </div>
+  </div>
+
+  <!-- 3. 右サイドバー -->
+  <aside>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tab-easy">かんたん</button>
+      <button class="tab-btn" data-tab="tab-joints">関節・面</button>
+      <button class="tab-btn" data-tab="tab-forces">力ベクトル</button>
+      <button class="tab-btn" data-tab="tab-club">クラブ・体格</button>
+      <button class="tab-btn" data-tab="tab-chaos">カオス</button>
+      <button class="tab-btn consult-tab" data-tab="tab-consult">逆算コンサル</button>
+    </div>
+
+    <!-- タブ1: 関節・支点・肘・フェース角 -->
+    <div id="tab-easy" class="tab-content active">
+      <div class="param-card easy-res">
+        <div class="param-header">
+          <span class="param-title">かんたんシミュレーター</span>
+          <button id="btn-easy-reset" class="easy-reset">全部ふつうに戻す</button>
+        </div>
+        <div id="easy-result"></div>
+        <div class="easy-opt">
+          <select id="easy-goal" aria-label="目的">
+            <option value="carry">目的: いちばん飛ぶ</option>
+            <option value="straight">目的: まっすぐ飛ぶ</option>
+            <option value="stable">目的: ミスに強い</option>
+          </select>
+          <button id="btn-easy-opt" class="primary">おすすめを探す</button>
+        </div>
+      </div>
+      <div class="param-card">
+        <div class="param-header"><span class="param-title">番手</span></div>
+        <select id="easy-club" style="width:100%;"></select>
+      </div>
+      <div class="param-desc">ゴルファーがふだん意識する「構え」と「動き」を選ぶと、物理計算の値に置きかえてスイングし直します。下のテレメトリと3Dにすぐ反映されます（クラブ・身長・打席は変えません）。</div>
+      <div id="easy-items" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <div id="tab-joints" class="tab-content">
+      <div id="rom-card" class="param-card rom-card">
+        <div class="param-header">
+          <span class="param-title">人間の可動域チェック</span>
+          <span id="rom-summary" class="rom-summary" style="color:var(--success);">すべて範囲内</span>
+        </div>
+        <div id="rom-list" class="rom-list"></div>
+        <div class="param-desc">手首・腕・肩・腰の動きは関節の壁（可動域の上限）を超えないよう物理計算に組み込んであります。上限付近は黄、超過は赤で表示します。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">インパクト時フェース角 (Face Angle)</span>
+          <div>
+            <span id="val-face" class="param-val">0.0° (スクエア)</span>
+            <button class="lock-btn" data-lock="faceAngle">変数</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-face" min="-12" max="12" step="0.5" value="0" />
+        <div class="param-desc">+でオープン（左打ちなら左打ち出し＆スライス）、-でクローズ（右打ち出し＆フック）。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">リード肘の曲がり トップ (θ_elbow_fold)</span>
+          <div>
+            <span id="val-elbowfold" class="param-val">15.0°</span>
+            <button class="lock-btn" data-lock="elbowFold">変数</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-elbowfold" min="0" max="40" step="1" value="15" />
+        <div class="param-desc">トップでのリード腕（左打ちなら右腕）の肘の曲がり。上手な人は 0〜20°程度、40°が上限です。伸ばし遅れると打点が上がります。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">肘の伸展タイミング (t_elbow_ext)</span>
+          <div>
+            <span id="val-elbowext" class="param-val">0.160 s</span>
+            <button class="lock-btn" data-lock="elbowExtendT">変数</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-elbowext" min="0.05" max="0.32" step="0.005" value="0.16" />
+        <div class="param-desc">曲がった肘を伸ばす時刻（トップ＝0 s、インパクトは約 0.30 s）。インパクト後まで残すと腕が縮んで薄い当たりになります。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">胸骨支点ブレ振幅 (A_shift)</span>
+          <div>
+            <span id="val-shift" class="param-val">0.0 cm</span>
+            <button class="lock-btn" data-lock="shift">変数</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-shift" min="0" max="8" step="0.2" value="0" />
+        <div class="param-desc">ダウンスイング中に胸（スイングの中心）が前後・上下に揺れる量。上手な人は 1 cm 未満。増やすと打点が乱れます（カオス）。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">アドレス前傾角 (θ_tilt)</span>
+          <div>
+            <span id="val-tilt" class="param-val">35.0°</span>
+            <button class="lock-btn" data-lock="tilt">変数</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-tilt" min="25" max="45" step="0.5" value="35" />
+        <div class="param-desc">35°が基準。スイング中に深くなると胸が下がってダフリ、起き上がる（浅くなる）とトップになります。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">手首コック剛性 (k_wrist)</span>
+          <div>
+            <span id="val-kwrist" class="param-val">110 Nm/rad</span>
+            <button class="lock-btn" data-lock="kwrist">変数</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-kwrist" min="10" max="180" step="5" value="110" />
+        <div class="param-desc">切り返しで手首の角度（タメ）を保つ力。低いと手首が早くほどけ（キャスティング）、手前を叩きやすくなります。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">コック解放時刻 (t_release)</span>
+          <div>
+            <span id="val-trelease" class="param-val">0.180 s</span>
+            <button class="lock-btn" data-lock="trelease">変数</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-trelease" min="0.04" max="0.30" step="0.005" value="0.18" />
+        <div class="param-desc">手首をほどき始める時刻（トップ＝0 s）。早いと手前でヘッドが落ちてダフリ・すくい打ち、遅いと振り遅れてトップ・プッシュになります。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">股関節スウェー（横移動）</span>
+          <div>
+            <span id="val-sway" class="param-val">0.0 cm</span>
+            <button class="lock-btn" data-lock="sway">変数</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-sway" min="-4" max="6" step="0.2" value="0" />
+        <div class="param-desc">プラスで目標側へ体が移る（最下点が先へ）、マイナスは後ろ足に体重が残り、最下点が手前になってダフリ傾向。</div>
+      </div>
+    </div>
+
+    <!-- タブ2: 力ベクトル -->
+    <div id="tab-forces" class="tab-content">
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">体幹回旋トルク (τ_body)</span>
+          <div>
+            <span id="val-tbody" class="param-val">75 Nm</span>
+            <button class="lock-btn" data-lock="tbody">変数</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-tbody" min="30" max="130" step="1" value="75" />
+        <div class="param-desc">体幹の回旋と腕を振る力の合計（身長に応じて筋力もスケール）。インパクト直前に腕の駆動を弱めてクラブへ力を渡す流れ（キネマティック・シーケンス）を再現しています。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">グリップ力 Fx（飛球線方向）</span>
+          <div>
+            <span id="val-fx" class="param-val">35 N</span>
+            <button class="lock-btn" data-lock="fx">変数</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-fx" min="-20" max="90" step="1" value="35" />
+        <div class="param-desc">ターゲット方向へグリップを引く力ベクトル成分。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">グリップ力 Fy（鉛直引き下ろし）</span>
+          <div>
+            <span id="val-fy" class="param-val">-60 N</span>
+            <button class="lock-btn" data-lock="fy">変数</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-fy" min="-120" max="-10" step="1" value="-60" />
+        <div class="param-desc">切り返しでグリップを地面方向へ引き下ろす力。強すぎると最下点が手前になりダフります。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">グリップ力 Fz（体幹側引きつけ）</span>
+          <div>
+            <span id="val-fz" class="param-val">20 N</span>
+            <button class="lock-btn" data-lock="fz">変数</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-fz" min="-30" max="70" step="1" value="20" />
+        <div class="param-desc">スイング面の向きを変えます。大きくするとインサイドアウト、小さくするとアウトサイドインの軌道（Club Path）になります。</div>
+      </div>
+    </div>
+
+    <!-- タブ3: クラブ・体格（定数設定） -->
+    <div id="tab-club" class="tab-content">
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">クラブ番手プリセット</span>
+        </div>
+        <select id="club-preset" style="width:100%;">
+          <option value="driver">Driver (10.5° / 43.5in / 298g)</option>
+          <option value="5w">5W (18.0° / 41.5in / 322g)</option>
+          <option value="3u">3U (19.0° / 39.75in / 345g)</option>
+          <option value="4u">4U (22.0° / 39.25in / 352g)</option>
+          <option value="6i">Ping i500 6I (25.5° / 37.0in / 388g)</option>
+          <option value="7i">Ping i500 7I (29.0° / 36.5in / 395g)</option>
+          <option value="8i">Ping i500 8I (33.5° / 36.0in / 403g)</option>
+          <option value="9i">Ping i500 9I (38.5° / 35.5in / 412g)</option>
+          <option value="pw">Ping i500 PW (44.0° / 35.25in / 425g)</option>
+          <option value="uw">Ping i500 UW (49.0° / 35.0in / 435g)</option>
+          <option value="w54">Wedge 54° (54.0° / 34.75in / 455g)</option>
+          <option value="w58">Wedge 58° (58.0° / 34.5in / 460g)</option>
+        </select>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">ボール位置（番手の標準から）</span>
+          <span id="val-ballpos" class="param-val">標準</span>
+        </div>
+        <input type="range" class="slider" id="in-ballpos" min="-10" max="10" step="0.5" value="0" />
+        <div id="ballpos-detail" class="param-desc">スタンスの真ん中</div>
+        <div class="param-desc">+ で目標側、- で後ろ足側（ボール1個＝約4.3 cm）。0 が番手ごとの標準位置です。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">ティーの高さ（ボール下端）</span>
+          <span id="val-tee" class="param-val">3.0 cm</span>
+        </div>
+        <input type="range" class="slider" id="in-tee" min="0" max="60" step="1" value="30" />
+        <div class="param-desc">0 = 地面から打つ。ドライバーの標準は 3 cm。番手を変えるとその番手の標準に戻ります。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">身長 (Height)</span>
+          <div>
+            <span id="val-height" class="param-val">155.0 cm</span>
+            <button class="lock-btn locked" data-lock="height">定数固定</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-height" min="145" max="190" step="0.5" value="155" />
+        <div class="param-desc">腕の長さ・肩の高さの基準スケール（初期値: 155.0 cm）。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">クラブ総重量 (M_club)</span>
+          <div>
+            <span id="val-mclub" class="param-val">298 g</span>
+            <button class="lock-btn locked" data-lock="mclub">定数固定</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-mclub" min="250" max="480" step="2" value="298" />
+        <div class="param-desc">慣性モーメントに直結。重くするとヘッド速度は下がります。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">ヘッド重量 (m_head)</span>
+          <div>
+            <span id="val-mhead" class="param-val">200 g</span>
+            <button class="lock-btn locked" data-lock="mhead">定数固定</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-mhead" min="175" max="310" step="1" value="200" />
+        <div class="param-desc">衝突時の運動量伝達効率（Smash Factor）を決定します。</div>
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">クラブ長 (L_club)</span>
+          <div>
+            <span id="val-lclub" class="param-val">1.105 m</span>
+            <button class="lock-btn locked" data-lock="lclub">定数固定</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-lclub" min="0.85" max="1.18" step="0.005" value="1.105" />
+      </div>
+
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">ロフト角 (θ_loft)</span>
+          <div>
+            <span id="val-loft" class="param-val">10.5°</span>
+            <button class="lock-btn locked" data-lock="loft">定数固定</button>
+          </div>
+        </div>
+        <input type="range" class="slider" id="in-loft" min="8.0" max="60.0" step="0.5" value="10.5" />
+      </div>
+    </div>
+
+    <!-- タブ4: カオス・感度解析 -->
+    <div id="tab-chaos" class="tab-content">
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">微小摂動（±1.5%誤差）時の打点分散</span>
+          <span id="val-chaos-disp" class="param-val">±2.3 mm</span>
+        </div>
+        <div class="param-desc">力ベクトルと支点に微小誤差を与えた試行のインパクト打点バラつき（3D空間上に黄色点で表示）。</div>
+      </div>
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">最下点位置 (Low Point)</span>
+          <span id="val-lowpoint-detail" class="param-val">+2.0 cm (目標側)</span>
+        </div>
+        <div class="param-desc">ボール中心を 0 cm とした最下点の前後位置。マイナスは手前（ダフリ危険域）。</div>
+      </div>
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">インパクト時 肘伸展達成率</span>
+          <span id="val-elbow-imp" class="param-val">98% (残角 0.5°)</span>
+        </div>
+        <div class="param-desc">インパクト瞬間に肘がどれだけ伸び切っているか。畳み残りが大きいと有効リーチが縮みトップ傾向になります。</div>
+      </div>
+      <div class="param-card">
+        <div class="param-header">
+          <span class="param-title">スイング円弧 曲率半径 (R_arc)</span>
+          <span id="val-rarc" class="param-val">1.68 m</span>
+        </div>
+        <div class="param-desc">曲率半径が大きいほどインパクトゾーンが長くなり、打点の上下ブレに強くなります。</div>
+      </div>
+    </div>
+
+    <!-- タブ5: 逆算＆スイング・コンサルティング（NEW!） -->
+    <div id="tab-consult" class="tab-content">
+      <div class="param-card" style="border-color: rgba(192, 132, 252, 0.5);">
+        <div class="param-header">
+          <span class="param-title" style="color:#e9d5ff;">目標スペック設定（逆算ターゲット）</span>
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <select id="inv-metric" style="flex:1;">
+            <option value="clubSpeed">目標ヘッドスピード (m/s)</option>
+            <option value="carry">目標キャリー飛距離 (yd)</option>
+            <option value="ballSpeed">目標ボール初速 (m/s)</option>
+          </select>
+        </div>
+        <div class="param-header">
+          <span class="param-title">目標値 (Target)</span>
+          <span id="val-inv-target" class="param-val" style="color:#e9d5ff; font-size:13px;">43.0 m/s</span>
+        </div>
+        <input type="range" class="slider" id="in-inv-target" min="25" max="52" step="0.5" value="43.0" style="accent-color:#c084fc;" />
+        <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center;">
+          <span id="inv-gap-text" style="font-size:11px; color:var(--warning);">現在値との差: +2.5 m/s</span>
+          <button id="btn-run-consult" class="primary" style="background:#7e22ce; border-color:#c084fc;">逆算＆処方箋を作成</button>
+        </div>
+      </div>
+
+      <div id="consult-results" style="display:flex; flex-direction:column; gap:8px;">
+        <div class="param-desc" style="text-align:center; padding:12px;">
+          上の目標値を設定して「逆算＆処方箋を作成」を押すと、<br>
+          ①クラブ軽量化、②筋力・力ベクトル増強、③タイミング改善、④ハイブリッド解の4通りを逆算します。
+        </div>
+      </div>
+    </div>
+
+    <!-- 最適解探索フッター -->
+    <div class="sidebar-footer">
+      <div style="font-size:11px; color:var(--text-muted); display:flex; justify-content:space-between;">
+        <span>定数（鍵マーク）を固定して「正解」を逆算</span>
+        <span id="lock-count-label">固定中: 5項目</span>
+      </div>
+      <div class="opt-row">
+        <select id="opt-goal">
+          <option value="max_carry">目的: 最大キャリー飛距離 (クリーン限定)</option>
+          <option value="max_zone">目的: 最長インパクトゾーン & 安定性</option>
+          <option value="max_ballspeed">目的: 最大ボール初速 (効率重視)</option>
+        </select>
+        <button id="btn-optimize" class="primary">最適解を探索</button>
+      </div>
+      <div id="opt-status" class="opt-status"></div>
+    </div>
+  </aside>
+
+  <!-- 4. 下部ドック：トラックマン風モニタリングパネル -->
+  <footer>
+    <div class="tm-header">
+      <span><strong>TRACKMAN STYLE TELEMETRY</strong> — リアルタイム物理演算結果（括弧内は基準ゴーストとの差分）</span>
+      <span id="tm-summary-line">クラブ: Driver 10.5° (298g) | 身長: 155.0 cm | 打席: Left</span>
+    </div>
+    <div class="tm-grid">
+      <div class="tm-tile">
+        <div class="tm-label">Club Speed</div>
+        <div class="tm-value-row">
+          <div><span id="tm-clubspeed" class="tm-val">40.5</span> <span class="tm-unit">m/s</span></div>
+          <span id="d-clubspeed" class="tm-delta delta-neu">0.0</span>
+        </div>
+      </div>
+      <div class="tm-tile">
+        <div class="tm-label">Attack Angle</div>
+        <div class="tm-value-row">
+          <div><span id="tm-attack" class="tm-val">-0.6</span> <span class="tm-unit">deg</span></div>
+          <span id="d-attack" class="tm-delta delta-neu">0.0</span>
+        </div>
+      </div>
+      <div class="tm-tile">
+        <div class="tm-label">Path / Face</div>
+        <div class="tm-value-row">
+          <div><span id="tm-pathface" class="tm-val">+1.2 / 0.0</span> <span class="tm-unit">°</span></div>
+          <span id="d-face" class="tm-delta delta-neu">SQ</span>
+        </div>
+      </div>
+      <div class="tm-tile highlight-green">
+        <div class="tm-label">Impact Zone</div>
+        <div class="tm-value-row">
+          <div><span id="tm-zone" class="tm-val">25.2</span> <span class="tm-unit">cm</span></div>
+          <span id="d-zone" class="tm-delta delta-neu">0.0</span>
+        </div>
+      </div>
+      <div class="tm-tile">
+        <div class="tm-label">Low Point</div>
+        <div class="tm-value-row">
+          <div><span id="tm-lowpoint" class="tm-val">+2.0</span> <span class="tm-unit">cm</span></div>
+          <span id="d-lowpoint" class="tm-delta delta-neu">0.0</span>
+        </div>
+      </div>
+      <div class="tm-tile">
+        <div class="tm-label">Strike Height</div>
+        <div class="tm-value-row">
+          <div><span id="tm-strike" class="tm-val">5.0</span> <span class="tm-unit">mm</span></div>
+          <span id="d-strike" class="tm-delta delta-neu">Clean</span>
+        </div>
+      </div>
+
+      <div class="tm-tile highlight-blue">
+        <div class="tm-label">Ball Speed</div>
+        <div class="tm-value-row">
+          <div><span id="tm-ballspeed" class="tm-val">59.1</span> <span class="tm-unit">m/s</span></div>
+          <span id="d-ballspeed" class="tm-delta delta-neu">0.0</span>
+        </div>
+      </div>
+      <div class="tm-tile">
+        <div class="tm-label">Smash Factor</div>
+        <div class="tm-value-row">
+          <div><span id="tm-smash" class="tm-val">1.46</span> <span class="tm-unit">ratio</span></div>
+          <span id="d-smash" class="tm-delta delta-neu">0.00</span>
+        </div>
+      </div>
+      <div class="tm-tile">
+        <div class="tm-label">Launch Angle</div>
+        <div class="tm-value-row">
+          <div><span id="tm-launch" class="tm-val">12.5</span> <span class="tm-unit">deg</span></div>
+          <span id="d-launch" class="tm-delta delta-neu">0.0</span>
+        </div>
+      </div>
+      <div class="tm-tile">
+        <div class="tm-label">Spin Rate</div>
+        <div class="tm-value-row">
+          <div><span id="tm-spin" class="tm-val">2350</span> <span class="tm-unit">rpm</span></div>
+          <span id="d-spin" class="tm-delta delta-neu">0</span>
+        </div>
+      </div>
+      <div class="tm-tile highlight-blue">
+        <div class="tm-label">Carry</div>
+        <div class="tm-value-row">
+          <div><span id="tm-carry" class="tm-val">224.0</span> <span class="tm-unit">yd</span></div>
+          <span id="d-carry" class="tm-delta delta-neu">0.0</span>
+        </div>
+      </div>
+      <div class="tm-tile">
+        <div class="tm-label">Total / Offline</div>
+        <div class="tm-value-row">
+          <div><span id="tm-total" class="tm-val">239.2</span> <span class="tm-unit">yd</span></div>
+          <span id="d-offline" class="tm-delta delta-neu">0.0y</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Three.js & OrbitControls (CDN UMD版) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+/**
+ * ============================================================================
+ * 1. 状態管理（入力パラメータ・定数ロック・ゴースト基準値）
+ * ============================================================================
+ */
+const state = {
+  handedness: 'Left',
+  faceAngle: 0.0,
+  elbowFold: 15.0,
+  elbowExtendT: 0.16,
+  shift: 0.0,
+  tilt: 35.0,
+  kwrist: 110.0,
+  trelease: 0.18,
+  sway: 0.0,
+  tbody: 75.0,
+  fx: 35.0,
+  fy: -60.0,
+  fz: 20.0,
+  height: 155.0,
+  mclub: 298.0,
+  mhead: 200.0,
+  lclub: 1.105,
+  loft: 10.5,
+  clubKey: 'driver',
+  clubName: 'Driver 10.5°',
+  addrTilt: 35.0,     // アドレスの前傾 [deg]（かんたんタブ）
+  handHeight: 0.0,    // 手元の高さ [cm]（+ハンドアップ / -ハンドダウン）
+  addrLean: 0.0,      // 構えのハンドファースト [deg]
+  ballPos: 0.0,       // ボール位置 [cm]（+目標寄り）
+  teeHeight: 30       // ティーの高さ [mm]（ボール下端の地面からの高さ。ドライバー標準 30、地面 0）
+};
+
+const locks = {
+  faceAngle: false,
+  elbowFold: false,
+  elbowExtendT: false,
+  shift: false,
+  tilt: false,
+  kwrist: false,
+  trelease: false,
+  sway: false,
+  tbody: false,
+  fx: false,
+  fy: false,
+  fz: false,
+  height: true,
+  mclub: true,
+  mhead: true,
+  lclub: true,
+  loft: true
+};
+
+const CLUB_PRESETS = {
+  driver: { name: 'Driver 10.5°', loft: 10.5, lclub: 1.105, mclub: 298, mhead: 200 },
+  '5w':   { name: '5W 18.0°',     loft: 18.0, lclub: 1.054, mclub: 322, mhead: 218 },
+  '3u':   { name: '3U 19.0°',     loft: 19.0, lclub: 1.010, mclub: 345, mhead: 232 },
+  '4u':   { name: '4U 22.0°',     loft: 22.0, lclub: 0.997, mclub: 352, mhead: 238 },
+  '6i':   { name: 'Ping i500 6I', loft: 25.5, lclub: 0.940, mclub: 388, mhead: 261 },
+  '7i':   { name: 'Ping i500 7I', loft: 29.0, lclub: 0.927, mclub: 395, mhead: 268 },
+  '8i':   { name: 'Ping i500 8I', loft: 33.5, lclub: 0.914, mclub: 403, mhead: 275 },
+  '9i':   { name: 'Ping i500 9I', loft: 38.5, lclub: 0.902, mclub: 412, mhead: 282 },
+  'pw':   { name: 'Ping i500 PW', loft: 44.0, lclub: 0.895, mclub: 425, mhead: 288 },
+  'uw':   { name: 'Ping i500 UW', loft: 49.0, lclub: 0.889, mclub: 435, mhead: 292 },
+  w54:    { name: 'Wedge 54°',    loft: 54.0, lclub: 0.883, mclub: 455, mhead: 300 },
+  w58:    { name: 'Wedge 58°',    loft: 58.0, lclub: 0.876, mclub: 460, mhead: 304 }
+};
+
+// 技術パラメータは人間の可動域・一般的な計測値の範囲内（v4 で再調整）
+const DRIVER_SPEC = { clubKey: 'driver', clubName: 'Driver 10.5°', mclub: 298, mhead: 200, lclub: 1.105, loft: 10.5 };
+const SWING_PRESETS = {
+  baseline: {
+    faceAngle: 0.0, elbowFold: 15.0, elbowExtendT: 0.16,
+    shift: 0.0, tilt: 35.0, kwrist: 110, trelease: 0.18, sway: 0.0,
+    tbody: 75, fx: 35, fy: -60, fz: 20, ...DRIVER_SPEC
+  },
+  chaos: {
+    faceAngle: 2.5, elbowFold: 28.0, elbowExtendT: 0.20,
+    shift: 3.0, tilt: 33.0, kwrist: 95, trelease: 0.17, sway: 2.0,
+    tbody: 75, fx: 35, fy: -60, fz: 20, ...DRIVER_SPEC
+  },
+  light_club: {
+    faceAngle: 0.0, elbowFold: 15.0, elbowExtendT: 0.16,
+    shift: 0.0, tilt: 35.0, kwrist: 110, trelease: 0.18, sway: 0.0,
+    tbody: 75, fx: 35, fy: -60, fz: 20,
+    clubKey: 'driver', clubName: 'Driver 10.5° (軽量)', mclub: 265, mhead: 185, lclub: 1.125, loft: 10.5
+  },
+  heavy_club: {
+    faceAngle: 0.0, elbowFold: 15.0, elbowExtendT: 0.16,
+    shift: 0.0, tilt: 35.0, kwrist: 110, trelease: 0.18, sway: 0.0,
+    tbody: 75, fx: 35, fy: -60, fz: 20,
+    clubKey: 'driver', clubName: 'Driver 10.5° (重量)', mclub: 330, mhead: 210, lclub: 1.080, loft: 10.5
+  },
+  late_release: {
+    faceAngle: -1.0, elbowFold: 15.0, elbowExtendT: 0.16,
+    shift: 0.0, tilt: 35.0, kwrist: 150, trelease: 0.195, sway: 1.0,
+    tbody: 75, fx: 35, fy: -60, fz: 22, ...DRIVER_SPEC
+  },
+  early_release: {
+    faceAngle: 3.0, elbowFold: 10.0, elbowExtendT: 0.12,
+    shift: 0.0, tilt: 35.0, kwrist: 30, trelease: 0.10, sway: -1.5,
+    tbody: 75, fx: 35, fy: -60, fz: 20, ...DRIVER_SPEC
+  },
+  elbow_fold_whip: {
+    faceAngle: 0.0, elbowFold: 38.0, elbowExtendT: 0.27,
+    shift: 0.0, tilt: 35.0, kwrist: 120, trelease: 0.18, sway: 0.0,
+    tbody: 75, fx: 35, fy: -60, fz: 20, ...DRIVER_SPEC
+  }
+};
+
+let currentSim = null;
+let ghostSim = null;
+let savedPrescriptions = [];
+
+/**
+ * ============================================================================
+ * 2. 物理シミュレーションエンジン v4（スイング面上の腕＋クラブ二重振り子 RK4 ＋ 人間の可動域の壁 ＋ 衝突 ＋ 空力3D弾道）
+ * ============================================================================
+ */
+const DEG = Math.PI / 180;
+const BALL_X = 0.05;
+const HEAD_CENTER_Y = 0.024; // クリーンヒット時のヘッド中心高さ（リーディングエッジ +4 mm）
+
+// 人間の可動域（ROM）と体の回転の目安。ここを超えないように物理側に「関節の壁」を入れている
+const ROM = {
+  armTop: -118,        // トップでのリード腕角度（スイング面内, deg）
+  cockTop: 92,         // トップでの手首コック角（腕とシャフトの角度, deg）
+  cockMax: 100,        // 手首コックの上限（橈屈＋前腕回旋込みの実用上限）
+  cockMin: -92,        // フォロー側の手首折れ（リコック）の壁（行き過ぎ込みで約100°以内）
+  armFinish: 160,      // フィニッシュ側のリード腕角度の上限
+  thoraxTop: -88,      // 胸郭（肩）の回旋 トップ
+  pelvisTop: -42,      // 骨盤の回旋 トップ
+  thoraxImpact: 25,    // インパクトで胸はやや開く
+  pelvisImpact: 38,
+  thoraxFinish: 105,
+  pelvisFinish: 88,
+  elbowFoldMax: 40     // リード肘の曲がり上限（トップ）
+};
+
+// 技術系パラメータの基準値（アドレス位置の合わせ込みに使う）
+const REF_TECH = {
+  faceAngle: 0.0, elbowFold: 15.0, elbowExtendT: 0.16, shift: 0.0, tilt: 35.0,
+  kwrist: 110, trelease: 0.18, sway: 0.0, tbody: 75, fx: 35, fy: -60, fz: 20
+};
+
+function solve2x2(a11, a12, a22, b1, b2) {
+  const det = a11 * a22 - a12 * a12;
+  return [(b1 * a22 - a12 * b2) / det, (a11 * b2 - a12 * b1) / det];
+}
+
+function smooth01(x) { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); }
+
+function getElbowKinematics(t, foldDeg, extendT, lUpper, lFore) {
+  const foldRad = (Math.min(ROM.elbowFoldMax, Math.max(0, foldDeg)) * Math.PI) / 180.0;
+  const tau = 0.028;
+  const x = (t - extendT) / tau;
+  const sig = 1.0 / (1.0 + Math.exp(-Math.max(-20, Math.min(20, x))));
+  const dSigDt = (sig * (1.0 - sig)) / tau;
+  const phi = foldRad * (1.0 - sig);
+  const dPhiDt = -foldRad * dSigDt;
+  const lSq = lUpper * lUpper + lFore * lFore + 2.0 * lUpper * lFore * Math.cos(phi);
+  const l2Eff = Math.sqrt(Math.max(0.01, lSq));
+  const dL2Dt = (-lUpper * lFore * Math.sin(phi) * dPhiDt) / l2Eff;
+  return { phi, l2Eff, dL2Dt };
+}
+
+// 体格・クラブからアドレス時の幾何（ハブ＝胸の中心、スイング面）を作る
+function buildGeometry(p) {
+  const sH = p.height / 155.0;
+  const sideSign = p.handedness === 'Left' ? 1 : -1;
+  const lUpper = 0.29 * sH, lFore = 0.28 * sH;           // リード腕（肩→肘、肘→グリップ）
+  const armFull = 0.56 * sH;                              // 胸の中心→グリップ（腕を伸ばした時）
+  const L = p.lclub;
+  const hipY = 0.78 * sH;
+  const spineLen = 0.46 * sH;
+  const addrTilt = (p.addrTilt === undefined ? 35 : p.addrTilt);   // アドレスの前傾（アップライト〜深め）
+  const chestY = hipY + spineLen * Math.cos(addrTilt * DEG);
+  const reach = armFull + L;
+  const chestZ = sideSign * Math.sqrt(Math.max(0.05, reach * reach - chestY * chestY));
+  const planeDeg = Math.asin(Math.min(0.99, chestY / reach)) / DEG;
+  // スイング面の基底（ex: 飛球線方向, ed: 胸からボールへ向かう面内の下向き）
+  const yaw = (p.fz - 20) * 0.09 * DEG; // Fz でスイング面をわずかに回す（インサイドアウト／アウトサイドイン）
+  const edRaw = { x: 0, y: -chestY / reach, z: -chestZ / reach };
+  const rotY = (v) => ({
+    x: v.x * Math.cos(yaw) + sideSign * v.z * Math.sin(yaw),
+    y: v.y,
+    z: -sideSign * v.x * Math.sin(yaw) + v.z * Math.cos(yaw)
+  });
+  const ex = rotY({ x: 1, y: 0, z: 0 });
+  const ed = rotY(edRaw);
+  const gPlane = 9.81 * (chestY / reach); // 面内の重力成分
+  return { sH, sideSign, lUpper, lFore, armFull, L, hipY, spineLen, chestY, chestZ, planeDeg, ex, ed, gPlane, tilt: p.tilt };
+}
+
+// 体の回旋（胸・骨盤）をリード腕の角度から決める（ダウンスイングでは下半身・胸が先行）
+function interpPts(x, pts) {
+  if (x <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) {
+    if (x <= pts[i][0]) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+      return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+    }
+  }
+  return pts[pts.length - 1][1];
+}
+// 番手が短いほどトップは少しコンパクト（ドライバー -118° → ウェッジ 約 -105°）
+function armTopFor(L) { return ROM.armTop + Math.max(0, 1.105 - L) * 55; }
+function turnTopFor(armTop) {
+  const k = armTop / ROM.armTop;
+  return { thorax: ROM.thoraxTop * (0.75 + 0.25 * k), pelvis: ROM.pelvisTop * (0.7 + 0.3 * k) };
+}
+function bodyTurnDown(thetaDeg, armTop) {
+  const top = turnTopFor(armTop);
+  return {
+    thorax: interpPts(thetaDeg, [[armTop, top.thorax], [0, ROM.thoraxImpact], [90, 80], [150, ROM.thoraxFinish]]),
+    pelvis: interpPts(thetaDeg, [[armTop, top.pelvis], [-60, 5], [0, ROM.pelvisImpact], [90, 75], [150, ROM.pelvisFinish]])
+  };
+}
+function bodyTurnBack(thetaDeg, armTop) {
+  const top = turnTopFor(armTop);
+  const r = Math.min(1, Math.max(0, thetaDeg / armTop));
+  return { thorax: top.thorax * r, pelvis: top.pelvis * Math.pow(r, 1.4) };
+}
+
+const calibCache = new Map();
+
+// フェース寸法（ソールからの高さ, mm）と、その番手の標準ティー高（ボール下端の地面からの高さ, mm）
+const BALL_R_MM = 21.35;
+function faceSpec(p) {
+  if (p.loft < 15) return { center: 30, height: 56, teeStd: 30 };   // ドライバー：ボールの半分がクラウンより上に出る高さ
+  if (p.loft < 24) return { center: 18, height: 36, teeStd: 0 };    // FW・UT
+  return { center: 16, height: 45, teeStd: 0 };                     // アイアン・ウェッジ
+}
+// 標準ティー高のボールに対して、フェース中心で当たるソールの高さを狙ってアドレスする
+function soleTargetMm(p) {
+  const fs_ = faceSpec(p);
+  return Math.max(4.0, BALL_R_MM + fs_.teeStd - fs_.center);
+}
+// 筋出力モデルの係数（実測の一般的な範囲に合うよう調整済み）
+const HANDOFF = 0.75, BOOST = 35, CAST = 30, BRAKE = 0.5;
+
+function simulateSwingCore(p, perturbation = null, opts = {}) {
+  const geo = buildGeometry(p);
+  const { sH, sideSign, lUpper, lFore, armFull, L, ex, ed, gPlane } = geo;
+  const fullLen = lUpper + lFore;
+
+  // 質量・慣性（腕2本＋胴体回旋の等価慣性をリード腕リンクにまとめる）
+  const mArm = 4.6 * Math.pow(sH, 3);
+  const Ibody = 0.55 * Math.pow(sH, 5);
+  const mShaft = Math.max(0.04, (p.mclub - p.mhead) / 1000.0);
+  const mHead = p.mhead / 1000.0;
+  const mc = mShaft + mHead;
+  const rc = (mShaft * L * 0.5 + mHead * L) / mc;           // グリップ→クラブ重心
+  const Ic = mShaft * L * L / 3 + mHead * L * L + 0.0003;    // グリップ回りの慣性
+
+  // ハブ（胸の中心）のずれ：前傾・スウェー・Fx/Fy・胸骨支点ブレ
+  const shiftAmp = (p.shift / 100.0) * (perturbation ? perturbation.shiftScale : 1.0);
+  // スイング中の前傾の変化（アドレスより深い→胸が下がる、起き上がる→胸が上がる）
+  const tiltDy = 0.65 * geo.spineLen * (Math.cos(p.tilt * DEG) - Math.cos((p.addrTilt === undefined ? 35 : p.addrTilt) * DEG));
+  function hubOffset(t) {
+    if (t <= 0) return { x: 0, y: tiltDy * 1, z: 0 };
+    const prog = smooth01(t / 0.24);
+    // 標準の体重移動：胸の中心がダウンスイングで目標側へ ウェッジ約3cm〜ドライバー約8cm 動く（sway はそこからの増減）
+    const stdShift = 0.03 + 0.05 * Math.min(1, Math.max(0, (geo.L - 0.876) / 0.229));
+    const x = stdShift * prog + (p.sway / 100.0) * prog + (p.fx - 35) * 0.0006 * prog + shiftAmp * Math.sin(18.0 * t + 0.4) - shiftAmp * Math.sin(0.4);
+    const y = tiltDy + (p.fy + 60) * 0.00035 * prog - shiftAmp * 0.55 * Math.sin(14.0 * t);
+    const z = sideSign * shiftAmp * 0.65 * (Math.cos(16.0 * t) - 1);
+    return { x, y, z };
+  }
+  // 面内のハブ加速度（慣性力として腕・クラブに作用）
+  function hubAccPlane(t) {
+    const h = 0.002;
+    const a = hubOffset(t + h), b = hubOffset(t), c = hubOffset(Math.max(0.0001, t - h));
+    const acc = { x: (a.x - 2 * b.x + c.x) / (h * h), y: (a.y - 2 * b.y + c.y) / (h * h), z: (a.z - 2 * b.z + c.z) / (h * h) };
+    return {
+      ax: acc.x * ex.x + acc.y * ex.y + acc.z * ex.z,
+      ad: acc.x * ed.x + acc.y * ed.y + acc.z * ed.z
+    };
+  }
+
+  const pMult = perturbation ? perturbation.forceScale : 1.0;
+  const tau0 = (p.tbody + 0.25 * p.fx - 0.20 * p.fy) * pMult * Math.pow(sH, 3); // 体幹＋腕の駆動トルク（体格で筋力もスケール）
+  const cockTop = ROM.cockTop * DEG;
+  const cockMax = ROM.cockMax * DEG, cockMin = ROM.cockMin * DEG;
+  const armMax = ROM.armFinish * DEG;
+
+  let impactPassed = false;
+  let tImpactDyn = 0.3;
+
+  function derivatives(t, s) {
+    const [th, ph, dth, dph] = s;
+    const { l2Eff, dL2Dt } = getElbowKinematics(t, p.elbowFold, p.elbowExtendT, lUpper, lFore);
+    const a = armFull * (l2Eff / fullLen);
+    const da = armFull * (dL2Dt / fullLen);
+
+    const IA = mArm * a * a / 3 + Ibody;
+    const M11 = IA + mc * a * a;
+    const M12 = mc * a * rc * Math.cos(th - ph);
+    const M22 = Ic;
+    const dM11 = (2 * mArm * a / 3 + 2 * mc * a) * da;
+
+    // 駆動トルク：切り返しで立ち上がり、インパクト後は減速（フォローで腕を止める）
+    const ramp = smooth01(t / 0.07);
+    let tauS;
+    if (!impactPassed) {
+      // 腕が下りてくるにつれて腕の駆動を弱め、エネルギーをクラブへ渡す（キネマティック・シーケンス）
+      const handoff = 1.0 - HANDOFF * smooth01((th / DEG + 60) / 70);
+      tauS = tau0 * ramp * handoff;
+    } else {
+      tauS = -BRAKE * tau0 - 1.2 * dth;
+      if (dth < 0) tauS = -6.0 * dth; // 止まったらその場で保持
+    }
+    // リード腕の可動域の壁（フィニッシュ側）
+    if (th > armMax) tauS -= 900 * (th - armMax) + 25 * Math.max(0, dth);
+
+    // 手首：リリース前はコックを保持、リリース後はほぼ自由（ヒンジ）、可動域の壁つき
+    const beta = th - ph, dbeta = dth - dph;
+    let tauW;
+    if (t < p.trelease) {
+      // 早くほどこうとする力（キャスティング傾向）を、コック保持の剛性 k_wrist が受け止める
+      tauW = CAST + p.kwrist * (beta - cockTop) + 3.0 * dbeta;
+    } else {
+      // リリース開始後は手首をほどく力をかけ続ける（コックが残っている間）。早く始めるほど早くほどける
+      const boost = BOOST * smooth01((t - p.trelease) / 0.03) * Math.min(1, Math.max(0, (beta + 0.15) / 0.45));
+      tauW = boost + 0.30 * dbeta;
+      if (impactPassed) tauW += 0.6 * dbeta; // フォローでは手首が緩やかに減衰
+    }
+    // 手首の可動域の壁（τW>0 はクラブを前へ＝βを減らす）
+    if (beta > cockMax) tauW += 1500 * (beta - cockMax) + 10 * Math.max(0, dbeta);
+    if (beta < cockMin) tauW -= 1500 * (cockMin - beta) + 10 * Math.max(0, -dbeta);
+
+    // コリオリ・遠心・重力
+    const sn = Math.sin(th - ph);
+    const c1 = mc * a * rc * sn * dph * dph + dM11 * dth;
+    const c2 = -mc * a * rc * sn * dth * dth;
+    const g1 = (mArm * a * 0.5 + mc * a) * gPlane * Math.sin(th);
+    const g2 = mc * rc * gPlane * Math.sin(ph);
+
+    // ハブの加速度による慣性力（胸骨支点ブレ・スウェー）
+    const hub = hubAccPlane(t);
+    const d1 = -(mArm * a * 0.5 + mc * a) * (hub.ax * Math.cos(th) - hub.ad * Math.sin(th));
+    const d2 = -mc * rc * (hub.ax * Math.cos(ph) - hub.ad * Math.sin(ph));
+
+    const rhs1 = tauS - tauW - c1 - g1 + d1;
+    const rhs2 = tauW - c2 - g2 + d2;
+    const [ddth, ddph] = solve2x2(M11, M12, M22, rhs1, rhs2);
+    return [dth, dph, ddth, ddph, a];
+  }
+
+  // ---- 合わせ込み（アドレス）: 基準スイングで最下点・打点高さが合う位置にハブを置く ----
+  let cal = opts.calib;
+  if (!cal) {
+    const key = [p.height, p.lclub, p.mclub, p.mhead, p.loft, p.handedness, p.addrTilt, p.addrLean].join('|');
+    if (calibCache.has(key)) cal = calibCache.get(key);
+    else {
+      const refP = { ...p, ...REF_TECH, tilt: (p.addrTilt === undefined ? 35 : p.addrTilt), ballPos: 0 };
+      const raw = simulateSwingCore(refP, null, { calib: { dx: 0, dy: 0 }, raw: true });
+      const down = raw.frames.filter(f => f.t > 0 && f.vel.x > 5);
+      let lp = down[0];
+      for (const f of down) if (f.headPos.y < lp.headPos.y) lp = f;
+      // ハンドファーストに構えるほど、最下点がボールより先（ダウンブロー）になるよう構え直す
+      const lpTarget = BALL_X + (p.loft < 15 ? -0.025 : (p.loft < 30 ? 0.03 : 0.04)) + (p.addrLean || 0) * 0.004;
+      const dx = lpTarget - lp.headPos.x;
+      const xb = BALL_X - dx;
+      let yb = lp.headPos.y;
+      for (let i = 1; i < down.length; i++) {
+        if (down[i - 1].headPos.x <= xb && down[i].headPos.x >= xb) {
+          const r = (xb - down[i - 1].headPos.x) / (down[i].headPos.x - down[i - 1].headPos.x + 1e-9);
+          yb = down[i - 1].headPos.y + r * (down[i].headPos.y - down[i - 1].headPos.y);
+          break;
+        }
+      }
+      cal = { dx, dy: (0.020 + soleTargetMm(p) / 1000) - yb };
+      if (calibCache.size > 400) calibCache.clear();
+      calibCache.set(key, cal);
+    }
+  }
+
+  // ボール位置：+ で目標寄りに置く（＝体がボールに対して後ろへ下がるのと同じ）
+  const hub0 = { x: BALL_X + cal.dx - (p.ballPos || 0) / 100.0, y: geo.chestY + cal.dy, z: geo.chestZ };
+  function toWorld(off, th, ph, a) {
+    const hub = { x: hub0.x + off.x, y: hub0.y + off.y, z: hub0.z + off.z };
+    const ua = { x: Math.sin(th) * ex.x + Math.cos(th) * ed.x, y: Math.sin(th) * ex.y + Math.cos(th) * ed.y, z: Math.sin(th) * ex.z + Math.cos(th) * ed.z };
+    const uc = { x: Math.sin(ph) * ex.x + Math.cos(ph) * ed.x, y: Math.sin(ph) * ex.y + Math.cos(ph) * ed.y, z: Math.sin(ph) * ex.z + Math.cos(ph) * ed.z };
+    const grip = { x: hub.x + a * ua.x, y: hub.y + a * ua.y, z: hub.z + a * ua.z };
+    const head = { x: grip.x + L * uc.x, y: grip.y + L * uc.y, z: grip.z + L * uc.z };
+    return { hub, grip, head };
+  }
+
+  const frames = [];
+  // ---- テークバック（表示用の運動学的な補間, t<0）----
+  const backDur = 0.85;
+  const armTop = armTopFor(L);
+  const th0 = armTop * DEG;
+  const foldTop = Math.min(ROM.elbowFoldMax, Math.max(0, p.elbowFold));
+  if (!opts.raw) {
+    const nB = 120;
+    for (let i = 0; i < nB; i++) {
+      const u = i / nB;
+      const e = smooth01(u);
+      const th = th0 * e;
+      const beta = cockTop * smooth01((u - 0.12) / 0.7);
+      const ph = th - beta;
+      const fold = foldTop * DEG * smooth01((u - 0.3) / 0.7);
+      const l2 = Math.sqrt(lUpper * lUpper + lFore * lFore + 2 * lUpper * lFore * Math.cos(fold));
+      const a = armFull * l2 / fullLen;
+      const w = toWorld(hubOffset(-1), th, ph, a);
+      const turn = bodyTurnBack(th / DEG, armTop);
+      frames.push({ t: -backDur + u * backDur, phase: 'back', th, ph, a, hub: w.hub, wristPos: w.grip, headPos: w.head, thorax: turn.thorax, pelvis: turn.pelvis, vel: { x: 0, y: 0, z: 0 }, speed: 0, elbowPhi: fold });
+    }
+  }
+
+  // ---- ダウンスイング〜フォロー（RK4, dt = 1 ms）----
+  let s = [th0, th0 - cockTop, 0, 0];
+  const dt = 0.001;
+  const maxTime = 0.70;
+  let prevHead = null;
+  let maxDth = 0, maxDph = 0, maxBeta = -9, minBeta = 9, maxTh = -9, maxHand = 0;
+  let prevGrip = null;
+  for (let step = 0; step * dt <= maxTime + 1e-9; step++) {
+    const t = step * dt;
+    const [th, ph, dth, dph] = s;
+    const { l2Eff, phi: elbowPhi } = getElbowKinematics(t, p.elbowFold, p.elbowExtendT, lUpper, lFore);
+    const a = armFull * (l2Eff / fullLen);
+    const off = hubOffset(t);
+    const w = toWorld(off, th, ph, a);
+    let vel = { x: 0, y: 0, z: 0 }, speed = 0;
+    if (prevHead) {
+      vel = { x: (w.head.x - prevHead.x) / dt, y: (w.head.y - prevHead.y) / dt, z: (w.head.z - prevHead.z) / dt };
+      speed = Math.hypot(vel.x, vel.y, vel.z);
+    }
+    if (prevGrip) maxHand = Math.max(maxHand, Math.hypot(w.grip.x - prevGrip.x, w.grip.y - prevGrip.y, w.grip.z - prevGrip.z) / dt);
+    prevHead = w.head; prevGrip = w.grip;
+    const turn = bodyTurnDown(th / DEG, armTop);
+    frames.push({ t, phase: 'down', th, ph, a, hub: w.hub, wristPos: w.grip, headPos: w.head, thorax: turn.thorax, pelvis: turn.pelvis, vel, speed, elbowPhi, prog: smooth01(t / 0.24) });
+
+    maxDth = Math.max(maxDth, Math.abs(dth)); maxDph = Math.max(maxDph, Math.abs(dph));
+    maxBeta = Math.max(maxBeta, th - ph); minBeta = Math.min(minBeta, th - ph); maxTh = Math.max(maxTh, th);
+
+    // インパクト通過（クラブがボール位置を越えた）→ 以後は減速フェーズ
+    if (!impactPassed && w.head.x > BALL_X + 0.15 && vel.x > 5) { impactPassed = true; tImpactDyn = t; }
+
+    const k1 = derivatives(t, s);
+    const s2 = s.map((v, i) => v + 0.5 * dt * k1[i]);
+    const k2 = derivatives(t + 0.5 * dt, s2);
+    const s3 = s.map((v, i) => v + 0.5 * dt * k2[i]);
+    const k3 = derivatives(t + 0.5 * dt, s3);
+    const s4 = s.map((v, i) => v + dt * k3[i]);
+    const k4 = derivatives(t + dt, s4);
+    s = s.map((v, i) => v + (dt / 6.0) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+  }
+
+  const downFrames = frames.filter(f => f.phase === 'down');
+  const downswing = downFrames.filter(f => f.vel.x > 5.0 && f.t < tImpactDyn + 0.05);
+  const searchList = downswing.length > 10 ? downswing : downFrames;
+
+  let impactFrame = searchList[Math.floor(searchList.length * 0.6)];
+  for (let i = 1; i < searchList.length; i++) {
+    if (searchList[i - 1].headPos.x <= BALL_X && searchList[i].headPos.x >= BALL_X) {
+      const r = (BALL_X - searchList[i - 1].headPos.x) / (searchList[i].headPos.x - searchList[i - 1].headPos.x + 1e-9);
+      const f0 = searchList[i - 1], f1 = searchList[i];
+      const lerp = (u, v) => u + r * (v - u);
+      impactFrame = {
+        t: lerp(f0.t, f1.t), th: lerp(f0.th, f1.th), ph: lerp(f0.ph, f1.ph), elbowPhi: lerp(f0.elbowPhi, f1.elbowPhi),
+        headPos: { x: BALL_X, y: lerp(f0.headPos.y, f1.headPos.y), z: lerp(f0.headPos.z, f1.headPos.z) },
+        vel: { x: lerp(f0.vel.x, f1.vel.x), y: lerp(f0.vel.y, f1.vel.y), z: lerp(f0.vel.z, f1.vel.z) },
+        speed: lerp(f0.speed, f1.speed)
+      };
+      break;
+    }
+  }
+
+  let lowPointFrame = searchList[0];
+  for (const f of searchList) if (f.headPos.y < lowPointFrame.headPos.y) lowPointFrame = f;
+  const lowPointRelCm = (lowPointFrame.headPos.x - BALL_X) * 100.0;
+
+  return {
+    frames, impactFrame, lowPointFrame, geo, cal, hub0,
+    rom: { armTop, turnTop: turnTopFor(armTop), tauRel: tau0 / (pMult * Math.pow(sH, 3)), maxDth, maxDph, maxBeta, minBeta, maxTh, maxHand, tImpact: impactFrame.t },
+    lowPointRelCm, searchList, tau0
+  };
+}
+// 弾道の空力係数（TrackMan 等で一般的な番手別キャリー・スピン量に合うよう調整）
+const SL_K = 0.78, SP_A = 6.5, CD0 = 0.21, CD1 = 0.6, CDMAX = 0.42, CL0 = 0.45, CLMAX = 0.24;
+
+// 可動域チェック：各項目の値と目安（人間の一般的な範囲）を返す
+function evaluateRom(p, core) {
+  const R = core.rom;
+  const toDeg = (r) => r / DEG;
+  const fold = Math.min(ROM.elbowFoldMax, Math.max(0, p.elbowFold));
+  const items = [
+    { key: 'cock',   label: '手首コック（トップ）',     val: toDeg(R.maxBeta),  unit: '°',   warn: 95,   limit: 105,  fmt: 0 },
+    { key: 'recock', label: '手首の折れ（フォロー）',   val: -toDeg(R.minBeta), unit: '°',   warn: 102,  limit: 112,  fmt: 0 },
+    { key: 'thorax', label: '肩（胸郭）の回旋 トップ',  val: -R.turnTop.thorax,    unit: '°',   warn: 95,   limit: 110,  fmt: 0 },
+    { key: 'pelvis', label: '腰（骨盤）の回旋 トップ',  val: -R.turnTop.pelvis,    unit: '°',   warn: 50,   limit: 60,   fmt: 0 },
+    { key: 'xf',     label: '捻転差（Xファクター）',    val: R.turnTop.pelvis - R.turnTop.thorax, unit: '°', warn: 55, limit: 65, fmt: 0 },
+    { key: 'elbow',  label: 'リード肘の曲がり（トップ）', val: fold,            unit: '°',   warn: 30,   limit: 40,   fmt: 0 },
+    { key: 'hand',   label: '手元スピード 最大',        val: R.maxHand,         unit: 'm/s', warn: 9.0,  limit: 10.5, fmt: 1 },
+    { key: 'armw',   label: '腕の角速度 最大',          val: toDeg(R.maxDth),   unit: '°/s', warn: 950,  limit: 1150, fmt: 0 },
+    { key: 'clubw',  label: 'クラブの角速度 最大',      val: toDeg(R.maxDph),   unit: '°/s', warn: 2300, limit: 2700, fmt: 0 },
+    { key: 'power',  label: '振る力（体幹＋腕トルク）', val: R.tauRel,          unit: 'Nm',  warn: 115,  limit: 130,  fmt: 0 },
+    { key: 'dstime', label: 'ダウンスイング時間',       val: R.tImpact,         unit: 's',   warn: null, limit: null, fmt: 3, range: [0.22, 0.40] }
+  ];
+  let worst = 'ok';
+  for (const it of items) {
+    if (it.range) {
+      it.status = (it.val < it.range[0] || it.val > it.range[1]) ? 'warn' : 'ok';
+      it.note = `目安 ${it.range[0].toFixed(2)}〜${it.range[1].toFixed(2)} s`;
+    } else {
+      it.status = it.val > it.limit ? 'over' : (it.val > it.warn ? 'warn' : 'ok');
+      it.note = `上限 ${it.limit}${it.unit}`;
+    }
+    if (it.status === 'over') worst = 'over';
+    else if (it.status === 'warn' && worst === 'ok') worst = 'warn';
+  }
+  return { items, worst };
+}
+
+// ボール位置をスタンス基準の言葉にする（スタンス中央＝アドレスの胸の真下）
+function describeBallPosition(sim, handedness) {
+  const g = sim.geo;
+  const rel = (BALL_X - sim.hub0.x) * 100;                     // + = 目標側 [cm]
+  const half = (0.15 + 0.09 * Math.min(1, Math.max(0, (g.L - 0.85) / 0.26))) * g.sH * 100;
+  const leadFoot = handedness === 'Left' ? '右足' : '左足';
+  const trailFoot = handedness === 'Left' ? '左足' : '右足';
+  const r = rel / half;
+  let zone;
+  if (r < -0.45) zone = `${trailFoot}寄り`;
+  else if (r < -0.15) zone = '中央より少し後ろ';
+  else if (r <= 0.15) zone = 'スタンスの真ん中';
+  else if (r <= 0.45) zone = '中央より少し目標側';
+  else if (r <= 0.75) zone = `${leadFoot}寄り`;
+  else if (r <= 1.05) zone = `${leadFoot}かかと内側あたり`;
+  else zone = `${leadFoot}より外`;
+  const balls = Math.abs(rel) / 4.27;
+  const sideTxt = Math.abs(rel) < 0.5 ? '中央' : (rel > 0 ? `中央から目標側へ ${rel.toFixed(1)} cm` : `中央から後ろへ ${(-rel).toFixed(1)} cm`);
+  return { rel, zone, sideTxt, balls };
+}
+
+function runPhysicsSimulation(p, perturbation = null) {
+  const core = simulateSwingCore(p, perturbation);
+  const { frames, impactFrame, lowPointFrame, geo, searchList } = core;
+  const sideSign = geo.sideSign;
+  const ballX = BALL_X;
+  const lowPointRelCm = core.lowPointRelCm;
+  const mHead = p.mhead / 1000.0;
+
+  // インパクトゾーン（ボール前後で打点高さ ±8 mm 以内にヘッドがいる区間）
+  let zoneStart = impactFrame.headPos.x, zoneEnd = impactFrame.headPos.x;
+  for (const f of searchList) {
+    if (Math.abs(f.headPos.x - ballX) < 0.35 && Math.abs(f.headPos.y - impactFrame.headPos.y) <= 0.008) {
+      if (f.headPos.x < zoneStart) zoneStart = f.headPos.x;
+      if (f.headPos.x > zoneEnd) zoneEnd = f.headPos.x;
+    }
+  }
+  const impactZoneCm = Math.max(4.0, (zoneEnd - zoneStart) * 100.0);
+
+  const leanRad = impactFrame.th - impactFrame.ph;          // + = ハンドファースト（シャフトが目標側へ傾く）
+  const rArc = geo.armFull + geo.L * Math.cos(leanRad);
+
+  // ハンドアップ（+cm）はトウが下がり、リーディングエッジが浮く。ハンドダウンは逆にヒールが浮きダフリやすい
+  const handCm = p.handHeight || 0;
+  const edgeHeightMm = (impactFrame.headPos.y - 0.020) * 1000.0 + handCm * 1.5;   // ソール（リーディングエッジ）の地面からの高さ
+  const teeMm = Math.max(0, p.teeHeight || 0);                                       // ボール下端の高さ（ティーアップ）
+  const fspec = faceSpec(p);
+  const ballCenterMm = BALL_R_MM + teeMm;
+  const faceImpactMm = ballCenterMm - (edgeHeightMm + fspec.center);                 // + = フェースの上めで当たった
+  const edgeVsBall = edgeHeightMm - teeMm;                                            // ボール下端から見たソールの高さ
+  let strikeType = 'clean';
+  let strikeLabel = '';
+  let strikeSpeedMult = 1.0;
+  const faceTxt = (v) => `フェース中心から ${v >= 0 ? '+' : ''}${v.toFixed(0)} mm`;
+
+  if (edgeHeightMm < -2.0 || (lowPointRelCm < -4.0 && edgeHeightMm <= 2.5 && teeMm < 5)) {
+    strikeType = 'fat';
+    strikeLabel = `ダフリ (最下点が ${Math.abs(lowPointRelCm).toFixed(1)}cm ${lowPointRelCm < 0 ? '手前' : '先'} / 地面接触減速)`;
+    strikeSpeedMult = 0.62;
+  } else if (edgeVsBall > 42.7) {
+    strikeType = 'whiff';
+    strikeLabel = `空振り (ボール頂点より +${(edgeVsBall - 42.7).toFixed(1)} mm 上を通過)`;
+    strikeSpeedMult = 0.0;
+  } else if (edgeVsBall > 21.35) {
+    strikeType = 'top';
+    strikeLabel = `完全トップ (リーディングエッジがボール下端より +${edgeVsBall.toFixed(1)} mm / ボール上部叩き)`;
+    strikeSpeedMult = 0.72;
+  } else if (edgeVsBall > 9.5) {
+    strikeType = 'halftop';
+    strikeLabel = `ハーフトップ (リーディングエッジがボール下端より +${edgeVsBall.toFixed(1)} mm / 赤道付近ヒット)`;
+    strikeSpeedMult = 0.88;
+  } else if (teeMm > 0 && edgeHeightMm + fspec.height < ballCenterMm + 6) {
+    strikeType = 'sky';
+    strikeLabel = `テンプラ (ヘッドがボールの下をくぐり、フェース上端で当たった / ティー ${(teeMm / 10).toFixed(1)} cm)`;
+    strikeSpeedMult = 0.72;
+  } else {
+    strikeType = 'clean';
+    strikeLabel = `クリーンヒット (Low Point: ${lowPointRelCm >= 0 ? '+' : ''}${lowPointRelCm.toFixed(1)} cm / ${faceTxt(faceImpactMm)})`;
+    strikeSpeedMult = 1.0;
+  }
+
+  const effClubSpeed = impactFrame.speed * strikeSpeedMult;
+  const attackAngleDeg = Math.atan2(impactFrame.vel.y, Math.hypot(impactFrame.vel.x, impactFrame.vel.z)) * (180 / Math.PI);
+  const clubPathDeg = -sideSign * Math.atan2(impactFrame.vel.z, impactFrame.vel.x) * (180 / Math.PI);
+  // ライ角のずれ（手元 1 cm ≒ 0.8°）× ロフトでフェースの向きが変わる：ハンドアップ→開く、ハンドダウン→閉じる
+  const lieDeltaDeg = handCm * 0.8;
+  const lieFaceDeg = Math.atan(Math.tan(p.loft * DEG) * Math.sin(lieDeltaDeg * DEG)) / DEG;
+  const faceAngleDeg = p.faceAngle + lieFaceDeg;
+
+  // ダイナミックロフト：ハンドファースト（シャフトの前傾）で立ち、すくい打ち（手首が先にほどける）で寝る
+  const leanDeg = leanRad / DEG;
+  // （ドライバーはシャフトのしなり戻りでロフトが増えやすい）
+  const dynamicLoft = Math.max(3.0, p.loft + (p.loft < 15 ? 4.0 : 1.5) - 0.45 * leanDeg - 0.3 * (p.addrLean || 0) + faceAngleDeg * 0.35);
+  const spinLoft = Math.max(2.0, dynamicLoft - attackAngleDeg);
+
+  const mBall = 0.04593;
+  const cor = p.loft < 15 ? 0.825 : (p.loft < 25 ? 0.80 : 0.77);
+  const massRatioTerm = (1 + cor) / (1 + mBall / mHead);
+  const spinLoftRad = (spinLoft * Math.PI) / 180;
+  const faceToPathDeg = faceAngleDeg - clubPathDeg;
+  const obliqueLoss = Math.cos((faceToPathDeg * 0.5 * Math.PI) / 180);
+
+  const offCenter = Math.max(-20, Math.min(20, faceImpactMm));
+  // 芯より上は反発が落ちにくく、下は落ちやすい（最近のヘッドの傾向）
+  const centerLoss = strikeType === 'clean' ? Math.max(0.85, 1 - (offCenter > 0 ? 0.0001 : 0.00025) * offCenter * offCenter) : 1;
+  const ballSpeed = effClubSpeed * massRatioTerm * Math.cos(spinLoftRad * SL_K) * obliqueLoss * centerLoss;
+  const smashFactor = effClubSpeed > 0.1 ? ballSpeed / effClubSpeed : 0;
+
+  let launchAngleDeg = attackAngleDeg + (dynamicLoft - attackAngleDeg) * (p.loft < 15 ? 0.84 : 0.76);
+  // スピン量：ヘッド速度 × スピンロフトの経験式（ドライバー約2600rpm・7I約6000rpm・ウェッジ約9500rpm が目安）
+  let spinRateRpm = effClubSpeed * SP_A * Math.pow(spinLoft, 0.93);
+
+  if (strikeType === 'clean') {
+    launchAngleDeg += 0.15 * offCenter;
+    spinRateRpm = Math.max(800, spinRateRpm - 30 * offCenter);
+  }
+  if (strikeType === 'sky') {
+    launchAngleDeg = Math.min(62, launchAngleDeg + 24);
+    spinRateRpm *= 1.5;
+  } else if (strikeType === 'halftop') {
+    launchAngleDeg *= 0.55;
+    spinRateRpm *= 1.25;
+  } else if (strikeType === 'top') {
+    launchAngleDeg = 2.0;
+    spinRateRpm = 1200;
+  }
+
+  const flightPoints = [];
+  let carryYd = 0, totalYd = 0, offlineYd = 0, maxHeightM = 0;
+
+  if (strikeType !== 'whiff' && ballSpeed > 1.0) {
+    const launchRad = (launchAngleDeg * Math.PI) / 180;
+    const launchDirDeg = clubPathDeg * 0.25 + faceAngleDeg * 0.75;
+    const launchDirRad = sideSign * (launchDirDeg * Math.PI) / 180;
+    const spinAxisRad = sideSign * (faceToPathDeg * 2.4 * Math.PI) / 180;
+
+    let bx = ballX, by = ballCenterMm / 1000, bz = 0;
+    let bvx = ballSpeed * Math.cos(launchRad) * Math.cos(launchDirRad);
+    let bvy = ballSpeed * Math.sin(launchRad);
+    let bvz = ballSpeed * Math.cos(launchRad) * Math.sin(launchDirRad);
+    let omega = (spinRateRpm * 2 * Math.PI) / 60.0;
+
+    const rho = 1.225;
+    const rBall = 0.02135;
+    const area = Math.PI * rBall * rBall;
+    const fdt = 0.01;
+
+    for (let ft = 0; ft < 10.0; ft += fdt) {
+      flightPoints.push({ x: bx, y: by, z: bz });
+      if (by > maxHeightM) maxHeightM = by;
+
+      const vMag = Math.hypot(bvx, bvy, bvz);
+      if (vMag < 0.1) break;
+
+      const spinParam = (rBall * omega) / vMag;
+      const cd = Math.min(CDMAX, CD0 + CD1 * Math.max(0, spinParam - 0.05));
+      const cl = Math.min(CLMAX, CL0 * Math.pow(spinParam, 0.4));
+
+      const dragForce = 0.5 * rho * area * cd * vMag * vMag;
+      const liftForce = 0.5 * rho * area * cl * vMag * vMag;
+
+      const axDrag = -(dragForce / mBall) * (bvx / vMag);
+      const ayDrag = -(dragForce / mBall) * (bvy / vMag);
+      const azDrag = -(dragForce / mBall) * (bvz / vMag);
+
+      const ayLift = (liftForce / mBall) * Math.cos(spinAxisRad);
+      const azLift = (liftForce / mBall) * Math.sin(spinAxisRad);
+
+      bvx += axDrag * fdt;
+      bvy += (ayDrag + ayLift - 9.81) * fdt;
+      bvz += (azDrag + azLift) * fdt;
+
+      bx += bvx * fdt;
+      by += bvy * fdt;
+      bz += bvz * fdt;
+      omega *= (1 - 0.04 * fdt);
+
+      if (by <= 0 && ft > 0.05) {
+        flightPoints.push({ x: bx, y: 0, z: bz });
+        break;
+      }
+    }
+
+    carryYd = Math.max(0, bx * 1.09361);
+    offlineYd = bz * 1.09361;
+    const rollRatio = strikeType === 'top' ? 1.5 : Math.max(0.02, 0.22 - (launchAngleDeg / 120.0) - (spinRateRpm / 45000.0));
+    totalYd = carryYd * (1 + rollRatio);
+  }
+
+  const elbowRemDeg = (impactFrame.elbowPhi * 180) / Math.PI;
+  const foldTop = Math.min(ROM.elbowFoldMax, Math.max(0, p.elbowFold));
+  const elbowExtPct = foldTop < 0.5 ? 100 : Math.max(0, Math.min(100, 100 * (1 - elbowRemDeg / foldTop)));
+  const rom = evaluateRom(p, core);
+
+  return {
+    frames,
+    impactFrame,
+    lowPointFrame,
+    flightPoints,
+    geo,
+    hub0: core.hub0,
+    cal: core.cal,
+    rom,
+    metrics: {
+      clubSpeed: effClubSpeed,
+      rawSpeed: impactFrame.speed,
+      attackAngle: attackAngleDeg,
+      clubPath: clubPathDeg,
+      faceAngle: faceAngleDeg,
+      impactZone: impactZoneCm,
+      lowPoint: lowPointRelCm,
+      edgeHeight: Math.max(0, edgeHeightMm),
+      faceImpact: faceImpactMm,
+      teeMm,
+      strikeType,
+      strikeLabel,
+      ballSpeed,
+      smashFactor,
+      launchAngle: launchAngleDeg,
+      spinRate: spinRateRpm,
+      carry: carryYd,
+      total: totalYd,
+      offline: offlineYd,
+      faceToPath: faceToPathDeg,
+      startDir: clubPathDeg * 0.25 + faceAngleDeg * 0.75,
+      lieFace: lieFaceDeg,
+      rArc,
+      elbowRemDeg,
+      elbowExtPct,
+      shaftLean: leanDeg,
+      dynamicLoft,
+      maxHeight: maxHeightM,
+      tImpact: impactFrame.t,
+      romWorst: rom.worst
+    }
+  };
+}
+
+function evaluateChaosDispersion(p) {
+  const perturbations = [
+    { shiftScale: 1.015, forceScale: 1.015 },
+    { shiftScale: 0.985, forceScale: 0.985 },
+    { shiftScale: 1.015, forceScale: 0.985 },
+    { shiftScale: 0.985, forceScale: 1.015 }
+  ];
+  const base = currentSim.impactFrame.headPos;
+  const scatter = [];
+  let sumSq = 0;
+
+  for (const pt of perturbations) {
+    const sim = runPhysicsSimulation(p, pt);
+    const hp = sim.impactFrame.headPos;
+    scatter.push(hp);
+    const dy = (hp.y - base.y) * 1000;
+    const dz = (hp.z - base.z) * 1000;
+    sumSq += dy * dy + dz * dz;
+  }
+  const rmsMm = Math.sqrt(sumSq / perturbations.length);
+  return { rmsMm, scatter };
+}
+
+/**
+ * ============================================================================
+ * 3. 逆算＆スイング・コンサルティングエンジン（目標値からの処方箋逆算）
+ * ============================================================================
+ */
+const PARAM_BOUNDS = {
+  faceAngle: [-6.0, 6.0],
+  elbowFold: [0.0, 30.0],
+  elbowExtendT: [0.08, 0.26],
+  shift: [0, 0],
+  tilt: [30, 40],
+  kwrist: [40, 175],
+  trelease: [0.10, 0.26],
+  sway: [-2.0, 3.5],
+  tbody: [35, 120],
+  fx: [5, 85],
+  fy: [-110, -20],
+  fz: [-10, 55],
+  height: [145, 190],
+  mclub: [250, 480],
+  mhead: [175, 310],
+  lclub: [0.85, 1.18],
+  loft: [8.0, 60.0]
+};
+
+function solveInverseSubset(baseState, allowedKeys, metricKey, targetVal, iters = 150) {
+  function lossFn(cand) {
+    const sim = runPhysicsSimulation(cand);
+    const m = sim.metrics;
+    const actual = m[metricKey];
+    const diff = Math.abs(actual - targetVal);
+    // ダフリ・トップには強いペナルティを課してクリーンヒットを保証
+    const strikePen = m.strikeType === 'clean' ? 0 : (m.strikeType === 'halftop' ? 35 : 150);
+    // 人間の可動域を超える解は採用しない（上限付近も軽く減点）
+    const romPen = m.romWorst === 'over' ? 500 : (m.romWorst === 'warn' ? 2 : 0);
+    const offlinePen = Math.abs(m.offline) * 0.08;
+    return diff + strikePen + offlinePen + romPen;
+  }
+
+  let best = { ...baseState };
+  if (allowedKeys.includes('shift')) best.shift = 0.0;
+  let bestLoss = lossFn(best);
+
+  const activeKeys = allowedKeys.filter(k => k !== 'shift');
+  if (activeKeys.length === 0) {
+    const sim = runPhysicsSimulation(best);
+    return { candidate: best, sim, achieved: sim.metrics[metricKey], gap: sim.metrics[metricKey] - targetVal };
+  }
+
+  for (let i = 0; i < iters; i++) {
+    const cand = { ...best };
+    const temp = Math.max(0.06, 1.0 - i / iters);
+    for (const k of activeKeys) {
+      const [minV, maxV] = PARAM_BOUNDS[k];
+      const span = (maxV - minV) * 0.42 * temp;
+      let nextV = cand[k] + (Math.random() * 2 - 1) * span;
+      nextV = Math.min(maxV, Math.max(minV, nextV));
+      cand[k] = nextV;
+    }
+    // クラブ総重量とヘッド重量の自然な連動（総重量を動かした場合はヘッド重量も比例調整）
+    if (activeKeys.includes('mclub') && !activeKeys.includes('mhead')) {
+      const ratio = cand.mclub / Math.max(1, baseState.mclub);
+      cand.mhead = Math.min(310, Math.max(175, Math.round(baseState.mhead * ratio)));
+    }
+    const l = lossFn(cand);
+    if (l < bestLoss) {
+      bestLoss = l;
+      best = cand;
+    }
+  }
+
+  const finalSim = runPhysicsSimulation(best);
+  const achieved = finalSim.metrics[metricKey];
+  return { candidate: best, sim: finalSim, achieved, gap: achieved - targetVal };
+}
+
+function generateConsultingReport() {
+  const metricKey = document.getElementById('inv-metric').value;
+  const targetVal = parseFloat(document.getElementById('in-inv-target').value);
+  const unit = metricKey === 'carry' ? 'yd' : 'm/s';
+  const metricName = metricKey === 'clubSpeed' ? 'ヘッドスピード' : (metricKey === 'carry' ? 'キャリー飛距離' : 'ボール初速');
+
+  const container = document.getElementById('consult-results');
+  container.innerHTML = '<div class="param-desc" style="text-align:center;">逆算シミュレーションを実行中...</div>';
+
+  setTimeout(() => {
+    // 4つの処方箋を独立に逆算
+    // A: ギア調整（クラブ総重量・ヘッド重量・クラブ長のみ可変）
+    const resGear = solveInverseSubset(state, ['mclub', 'mhead', 'lclub'], metricKey, targetVal, 150);
+
+    // B: パワー増強（体幹トルク・グリップ力Fx/Fy/Fzのみ可変）
+    const resPower = solveInverseSubset(state, ['tbody', 'fx', 'fy', 'fz'], metricKey, targetVal, 160);
+
+    // C: 技術・タイミング改善（タメ剛性・リリース時刻・肘畳み・肘伸展タイミング・前傾のみ可変）
+    const resTech = solveInverseSubset(state, ['kwrist', 'trelease', 'elbowFold', 'elbowExtendT', 'tilt', 'shift'], metricKey, targetVal, 160);
+
+    // D: ハイブリッド（ロックされていない全変数を統合して逆算）
+    const unlockedAll = Object.keys(locks).filter(k => !locks[k]);
+    const resHybrid = solveInverseSubset(state, unlockedAll, metricKey, targetVal, 200);
+
+    savedPrescriptions = [resGear.candidate, resPower.candidate, resTech.candidate, resHybrid.candidate];
+
+    const renderStatusBadge = (gap) => {
+      if (Math.abs(gap) <= (metricKey === 'carry' ? 1.5 : 0.35)) {
+        return `<span class="rx-badge" style="color:var(--success);">目標達成可能</span>`;
+      } else if (gap < 0) {
+        return `<span class="rx-badge" style="color:var(--warning);">限界まであと ${Math.abs(gap).toFixed(1)}${unit}</span>`;
+      } else {
+        return `<span class="rx-badge" style="color:var(--accent);">到達 (+${gap.toFixed(1)}${unit})</span>`;
+      }
+    };
+
+    // 処方箋Aのアドバイス文生成
+    const dMclub = resGear.candidate.mclub - state.mclub;
+    const dLclub = (resGear.candidate.lclub - state.lclub) * 100;
+    const gearAdvice = Math.abs(dMclub) < 2 && Math.abs(dLclub) < 0.3
+      ? `現在のクラブスペックのまま目標にほぼ一致しています。`
+      : `今の筋力・振り方のまま${metricName} <b>${targetVal.toFixed(1)}${unit}</b> を出すには、クラブ総重量を <b>${Math.round(state.mclub)}g → ${Math.round(resGear.candidate.mclub)}g（${dMclub >= 0 ? '+' : ''}${Math.round(dMclub)}g）</b>、クラブ長を <b>${state.lclub.toFixed(2)}m → ${resGear.candidate.lclub.toFixed(2)}m（${dLclub >= 0 ? '+' : ''}${dLclub.toFixed(1)}cm）</b> に調整する必要があります。${resGear.candidate.mhead < 185 ? '（※軽量化しすぎるとヘッドの当たり負けでSmash Factorが低下する点に注意）' : ''}`;
+
+    // 処方箋Bのアドバイス文生成
+    const dTbody = resPower.candidate.tbody - state.tbody;
+    const pctTbody = Math.round((dTbody / Math.max(1, state.tbody)) * 100);
+    const dFy = resPower.candidate.fy - state.fy;
+    const powerAdvice = `今のクラブ（${Math.round(state.mclub)}g）をそのまま使う場合、体幹回旋トルクを <b>${Math.round(state.tbody)}Nm → ${Math.round(resPower.candidate.tbody)}Nm（${pctTbody >= 0 ? '+' : ''}${pctTbody}%）</b>、グリップ引き下ろし力 Fy を <b>${Math.round(state.fy)}N → ${Math.round(resPower.candidate.fy)}N（${dFy >= 0 ? '+' : ''}${Math.round(dFy)}N）</b> へ出力アップさせる必要があります。`;
+
+    // 処方箋Cのアドバイス文生成
+    const techAdvice = `クラブも筋力も変えずに、手首コック解放を <b>${state.trelease.toFixed(3)}s → ${resTech.candidate.trelease.toFixed(3)}s</b> へ調整し、肘畳み <b>${Math.round(resTech.candidate.elbowFold)}°（伸展 ${resTech.candidate.elbowExtendT.toFixed(3)}s）</b> のムチ効果を使うことで、効率だけで <b>${resTech.achieved.toFixed(1)}${unit}</b> まで引き上げられます。`;
+
+    // 処方箋Dのアドバイス文生成
+    const hybridAdvice = unlockedAll.length === 0
+      ? `すべてのパラメータが定数ロックされています。動かしたい項目のロックを解除してください。`
+      : `定数ロック（${Object.values(locks).filter(Boolean).length}項目）を守ったまま、解禁された変数を最適配分した結果、${metricName} <b>${resHybrid.achieved.toFixed(1)}${unit}</b>（キャリー ${resHybrid.sim.metrics.carry.toFixed(1)}yd / 打点: ${resHybrid.sim.metrics.strikeType.toUpperCase()}）に到達します。`;
+
+    container.innerHTML = `
+      <div class="rx-card rx-gear">
+        <div class="rx-title"><span>① クラブ重量・長さで逆算（筋力固定）</span>${renderStatusBadge(resGear.gap)}</div>
+        <div class="rx-body">${gearAdvice}</div>
+        <div class="rx-metrics">予測値: Club ${resGear.sim.metrics.clubSpeed.toFixed(1)}m/s | Ball ${resGear.sim.metrics.ballSpeed.toFixed(1)}m/s | Carry ${resGear.sim.metrics.carry.toFixed(1)}yd</div>
+        <button class="rx-apply-btn" onclick="applyPrescription(0)">このクラブ設定を3Dに適用</button>
+      </div>
+
+      <div class="rx-card rx-power">
+        <div class="rx-title"><span>② 振る力・トルクで逆算（クラブ固定）</span>${renderStatusBadge(resPower.gap)}</div>
+        <div class="rx-body">${powerAdvice}</div>
+        <div class="rx-metrics">予測値: Club ${resPower.sim.metrics.clubSpeed.toFixed(1)}m/s | Ball ${resPower.sim.metrics.ballSpeed.toFixed(1)}m/s | Carry ${resPower.sim.metrics.carry.toFixed(1)}yd</div>
+        <button class="rx-apply-btn" onclick="applyPrescription(1)">この力配分を3Dに適用</button>
+      </div>
+
+      <div class="rx-card rx-tech">
+        <div class="rx-title"><span>③ タメ・肘伸展タイミングで逆算（無負荷）</span>${renderStatusBadge(resTech.gap)}</div>
+        <div class="rx-body">${techAdvice}</div>
+        <div class="rx-metrics">予測値: Club ${resTech.sim.metrics.clubSpeed.toFixed(1)}m/s | Zone ${resTech.sim.metrics.impactZone.toFixed(1)}cm | Carry ${resTech.sim.metrics.carry.toFixed(1)}yd</div>
+        <button class="rx-apply-btn" onclick="applyPrescription(2)">このタイミングを3Dに適用</button>
+      </div>
+
+      <div class="rx-card rx-hybrid">
+        <div class="rx-title"><span>④ 定数ロック厳守 ハイブリッド最適解</span>${renderStatusBadge(resHybrid.gap)}</div>
+        <div class="rx-body">${hybridAdvice}</div>
+        <div class="rx-metrics">予測値: Club ${resHybrid.sim.metrics.clubSpeed.toFixed(1)}m/s | Ball ${resHybrid.sim.metrics.ballSpeed.toFixed(1)}m/s | Carry ${resHybrid.sim.metrics.carry.toFixed(1)}yd</div>
+        <button class="rx-apply-btn" onclick="applyPrescription(3)">ハイブリッド解を3Dに適用</button>
+      </div>
+    `;
+  }, 20);
+}
+
+window.applyPrescription = function(idx) {
+  if (!savedPrescriptions[idx]) return;
+  const beforeState = { ...state };
+  const beforeSim = currentSim;
+  Object.assign(state, savedPrescriptions[idx]);
+  syncSlidersFromState();
+  updateUI();
+  syncEasyFromState();
+  const names = ['処方箋① クラブ重量・長さ', '処方箋② 振る力・トルク', '処方箋③ タメ・肘伸展タイミング', '処方箋④ ハイブリッド'];
+  showChanges(`${names[idx]} を適用`, beforeState, { ...state }, beforeSim, currentSim);
+};
+
+/**
+ * ============================================================================
+ * 4. Three.js 3Dシーン構築＆描画更新
+ * ============================================================================
+ */
+const canvas = document.getElementById('three-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 500);
+camera.position.set(-2.4, 1.7, 2.6);
+
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.target.set(0.2, 0.7, 0);
+controls.enableDamping = true;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+dirLight.position.set(5, 12, 8);
+scene.add(dirLight);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(320, 80),
+  new THREE.MeshStandardMaterial({ color: 0x0b192c, roughness: 0.9 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.set(140, 0, 0);
+scene.add(ground);
+
+const matMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(2.4, 0.015, 3.6),
+  new THREE.MeshStandardMaterial({ color: 0x14532d })
+);
+matMesh.position.set(0, 0.007, 0);
+scene.add(matMesh);
+
+const targetLine = new THREE.Line(
+  new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1, 0.02, 0), new THREE.Vector3(280, 0.02, 0)]),
+  new THREE.LineBasicMaterial({ color: 0x334155 })
+);
+scene.add(targetLine);
+
+for (let yd = 50; yd <= 250; yd += 50) {
+  const xm = yd / 1.09361;
+  scene.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(xm, 0.02, -15), new THREE.Vector3(xm, 0.02, 15)]),
+    new THREE.LineBasicMaterial({ color: 0x1e293b })
+  ));
+}
+
+const ballMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(0.024, 16, 16),
+  new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x666666 })
+);
+ballMesh.position.set(0.05, 0.024, 0);
+scene.add(ballMesh);
+const teePeg = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.006, 0.0035, 1, 10),
+  new THREE.MeshStandardMaterial({ color: 0xf5f5f4, roughness: 0.6 })
+);
+scene.add(teePeg);
+function updateBallAndTee(teeMm) {
+  const t = Math.max(0, teeMm || 0) / 1000;
+  ballMesh.position.set(0.05, 0.024 + t, 0);
+  teePeg.visible = t > 0.0005;
+  teePeg.scale.set(1, t + 0.015, 1);          // 1.5 cm は地面に刺さっている分（見える部分はボール下端まで）
+  teePeg.position.set(0.05, (t - 0.015) / 2 + 0.0, 0);
+}
+
+const golferGroup = new THREE.Group();
+scene.add(golferGroup);
+
+function makeJointSphere(radius, color) {
+  return new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 16, 16),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.4 })
+  );
+}
+function makeBoneCylinder(radius, color) {
+  const geo = new THREE.CylinderGeometry(radius, radius, 1, 12);
+  geo.translate(0, 0.5, 0);
+  geo.rotateX(Math.PI / 2);
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
+}
+
+// 人体リグ（両肩・両腕・胴体・骨盤・両脚）。リード側＝明るい色、後ろ側＝暗い色
+const rig = {
+  skull: makeJointSphere(0.095, 0xe2e8f0),
+  chest: makeJointSphere(0.042, 0xf59e0b),           // スイングの中心（胸）
+  pelvis: makeJointSphere(0.045, 0x94a3b8),
+  leadShoulder: makeJointSphere(0.038, 0x38bdf8),
+  trailShoulder: makeJointSphere(0.036, 0x64748b),
+  leadElbow: makeJointSphere(0.033, 0xa855f7),
+  trailElbow: makeJointSphere(0.031, 0x7c3aed),
+  hands: makeJointSphere(0.034, 0x38bdf8),
+  leadHip: makeJointSphere(0.036, 0x94a3b8),
+  trailHip: makeJointSphere(0.036, 0x64748b),
+  leadKnee: makeJointSphere(0.032, 0x94a3b8),
+  trailKnee: makeJointSphere(0.032, 0x64748b),
+  leadFoot: new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.24), new THREE.MeshStandardMaterial({ color: 0x475569 })),
+  trailFoot: new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.24), new THREE.MeshStandardMaterial({ color: 0x334155 })),
+  clubHead: new THREE.Mesh(
+    new THREE.BoxGeometry(0.04, 0.045, 0.09),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.6, roughness: 0.2 })
+  )
+};
+const bones = {
+  spine: makeBoneCylinder(0.06, 0x475569),
+  neck: makeBoneCylinder(0.03, 0xcbd5e1),
+  shoulderLine: makeBoneCylinder(0.03, 0x94a3b8),
+  hipLine: makeBoneCylinder(0.04, 0x64748b),
+  leadUpper: makeBoneCylinder(0.025, 0xe2e8f0),
+  leadFore: makeBoneCylinder(0.022, 0xc084fc),
+  trailUpper: makeBoneCylinder(0.024, 0x94a3b8),
+  trailFore: makeBoneCylinder(0.021, 0x8b5cf6),
+  leadThigh: makeBoneCylinder(0.04, 0x64748b),
+  leadShin: makeBoneCylinder(0.032, 0x64748b),
+  trailThigh: makeBoneCylinder(0.04, 0x475569),
+  trailShin: makeBoneCylinder(0.032, 0x475569),
+  shaft: makeBoneCylinder(0.011, 0x38bdf8)
+};
+Object.values(rig).forEach(m => golferGroup.add(m));
+Object.values(bones).forEach(m => golferGroup.add(m));
+
+const forceArrow = new THREE.ArrowHelper(new THREE.Vector3(1, -1, 0).normalize(), new THREE.Vector3(), 0.45, 0xef4444, 0.08, 0.05);
+scene.add(forceArrow);
+
+const lowPointMarker = new THREE.Mesh(
+  new THREE.RingGeometry(0.03, 0.05, 24),
+  new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
+);
+lowPointMarker.rotation.x = -Math.PI / 2;
+scene.add(lowPointMarker);
+
+const linesGroup = new THREE.Group();
+scene.add(linesGroup);
+
+function orientBone(bone, p1, p2) {
+  const v1 = new THREE.Vector3(p1.x, p1.y, p1.z);
+  const v2 = new THREE.Vector3(p2.x, p2.y, p2.z);
+  const dist = v1.distanceTo(v2);
+  bone.position.copy(v1);
+  bone.lookAt(v2);
+  bone.scale.set(1, 1, Math.max(0.001, dist));
+}
+
+const V = (o) => new THREE.Vector3(o.x, o.y, o.z);
+
+// 2本の骨（上腕・前腕など）の関節位置を求める（pole の方向へ曲がる）
+function solveTwoBoneIK(S, T, l1, l2, pole) {
+  const d = T.clone().sub(S);
+  let dist = d.length();
+  const dir = d.clone().divideScalar(Math.max(1e-6, dist));
+  dist = Math.min(dist, l1 + l2 - 1e-4);
+  const a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+  const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  const pp = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir)));
+  if (pp.lengthSq() < 1e-8) pp.set(0, -1, 0);
+  pp.normalize();
+  return S.clone().add(dir.multiplyScalar(a)).add(pp.multiplyScalar(h));
+}
+
+// フレームから全身の関節位置を計算する
+function computeBodyPose(frame, sim) {
+  const g = sim.geo;
+  const sH = g.sH, s = g.sideSign;
+  const tilt = (g.tilt !== undefined ? g.tilt : 35) * DEG;
+  const X = new THREE.Vector3(1, 0, 0);
+  const u = new THREE.Vector3(0, Math.cos(tilt), -s * Math.sin(tilt));    // 背骨（腰→胸）
+  const f = new THREE.Vector3(0, -Math.sin(tilt), -s * Math.cos(tilt));   // 胸の向き（ボール側）
+  const fh = new THREE.Vector3(0, 0, -s);                                   // 骨盤の向き（水平）
+
+  const C = V(frame.hub);
+  const hub0 = V(sim.hub0 || frame.hub);
+  const rt = frame.thorax * DEG, rp = frame.pelvis * DEG;
+
+  const hw = 0.175 * sH;
+  const sOff = X.clone().multiplyScalar(Math.cos(rt)).add(f.clone().multiplyScalar(-Math.sin(rt)));
+  const LS = C.clone().add(sOff.clone().multiplyScalar(hw));
+  const TS = C.clone().sub(sOff.clone().multiplyScalar(hw));
+
+  // 骨盤：アドレス位置を基準に、ダウンスイングで目標側へ少し移動。胸の揺れの一部だけ追従
+  const Pbase = hub0.clone().sub(u.clone().multiplyScalar(g.spineLen));
+  const lat = frame.phase === 'down' ? 0.06 * sH * (frame.prog || 0) : -0.02 * sH * Math.min(1, Math.max(0, frame.th / -2.0));
+  const P = Pbase.clone().add(new THREE.Vector3(
+    lat + (C.x - hub0.x) * 0.6,
+    (C.y - hub0.y) * 0.5,
+    (C.z - hub0.z) * 0.5
+  ));
+  const hh = 0.10 * sH;
+  const pOff = X.clone().multiplyScalar(Math.cos(rp)).add(fh.clone().multiplyScalar(-Math.sin(rp)));
+  const LH = P.clone().add(pOff.clone().multiplyScalar(hh));
+  const TH = P.clone().sub(pOff.clone().multiplyScalar(hh));
+
+  // 足：アドレスで固定（スタンス幅は番手で変える）
+  const stanceHalf = (0.15 + 0.09 * Math.min(1, Math.max(0, (g.L - 0.85) / 0.26))) * sH;
+  const footZ = hub0.z + s * 0.04 * sH;
+  const LF = new THREE.Vector3(Pbase.x + stanceHalf, 0.025, footZ);
+  const TF = new THREE.Vector3(Pbase.x - stanceHalf, 0.025, footZ);
+  const legL1 = 0.42 * sH, legL2 = 0.42 * sH;
+  const kneePole = fh.clone().add(new THREE.Vector3(0, 0.2, 0));
+  const LK = solveTwoBoneIK(LH, LF, legL1, legL2, kneePole);
+  const TK = solveTwoBoneIK(TH, TF, legL1, legL2, kneePole.clone().add(new THREE.Vector3(-0.3, 0, 0)));
+
+  const skull = C.clone().add(u.clone().multiplyScalar(0.25 * sH)).add(f.clone().multiplyScalar(0.05 * sH));
+
+  // 手：リード手＝グリップ、後ろ側の手はグリップの少し下
+  const G = V(frame.wristPos);
+  const H = V(frame.headPos);
+  const clubDir = H.clone().sub(G).normalize();
+  const G2 = G.clone().add(clubDir.clone().multiplyScalar(0.06));
+  const armU = 0.30 * sH, armF = 0.30 * sH;
+  const elbowPole = new THREE.Vector3(0, -1, 0).add(fh.clone().multiplyScalar(-0.25));
+  const LE = solveTwoBoneIK(LS, G, armU, armF, elbowPole);
+  const TE = solveTwoBoneIK(TS, G2, armU, armF, elbowPole);
+
+  return { C, P, LS, TS, LH, TH, LK, TK, LF, TF, skull, G, G2, H, LE, TE };
+}
+
+function updateGolferPose(frame) {
+  if (!frame || !currentSim) return;
+  const b = computeBodyPose(frame, currentSim);
+  const sideSign = state.handedness === 'Left' ? 1 : -1;
+
+  rig.chest.position.copy(b.C);
+  rig.pelvis.position.copy(b.P);
+  rig.skull.position.copy(b.skull);
+  rig.leadShoulder.position.copy(b.LS);
+  rig.trailShoulder.position.copy(b.TS);
+  rig.leadElbow.position.copy(b.LE);
+  rig.trailElbow.position.copy(b.TE);
+  rig.hands.position.copy(b.G);
+  rig.leadHip.position.copy(b.LH);
+  rig.trailHip.position.copy(b.TH);
+  rig.leadKnee.position.copy(b.LK);
+  rig.trailKnee.position.copy(b.TK);
+  rig.leadFoot.position.copy(b.LF);
+  rig.trailFoot.position.copy(b.TF);
+  rig.leadFoot.rotation.set(0, 0.35 * sideSign, 0);
+  rig.trailFoot.rotation.set(0, 0.1 * sideSign, 0);
+
+  rig.clubHead.position.copy(b.H);
+  const faceYaw = sideSign * ((state.faceAngle * Math.PI) / 180);
+  rig.clubHead.rotation.set(0, -faceYaw, 0);
+
+  orientBone(bones.spine, b.P, b.C);
+  orientBone(bones.neck, b.C, b.skull);
+  orientBone(bones.shoulderLine, b.LS, b.TS);
+  orientBone(bones.hipLine, b.LH, b.TH);
+  orientBone(bones.leadUpper, b.LS, b.LE);
+  orientBone(bones.leadFore, b.LE, b.G);
+  orientBone(bones.trailUpper, b.TS, b.TE);
+  orientBone(bones.trailFore, b.TE, b.G2);
+  orientBone(bones.leadThigh, b.LH, b.LK);
+  orientBone(bones.leadShin, b.LK, b.LF);
+  orientBone(bones.trailThigh, b.TH, b.TK);
+  orientBone(bones.trailShin, b.TK, b.TF);
+  orientBone(bones.shaft, b.G, b.H);
+
+  const fVec = new THREE.Vector3(state.fx, state.fy, -sideSign * state.fz);
+  const fMag = fVec.length();
+  forceArrow.position.copy(b.G);
+  if (fMag > 0.1) {
+    forceArrow.setDirection(fVec.normalize());
+    forceArrow.setLength(Math.min(0.65, 0.18 + fMag * 0.004), 0.08, 0.045);
+  }
+}
+
+function rebuildTrails(sim, ghost, chaosData) {
+  updateBallAndTee(state.teeHeight);
+  while (linesGroup.children.length > 0) {
+    linesGroup.remove(linesGroup.children[0]);
+  }
+
+  const headPts = sim.frames.map(f => new THREE.Vector3(f.headPos.x, f.headPos.y, f.headPos.z));
+  linesGroup.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(headPts),
+    new THREE.LineBasicMaterial({ color: 0x38bdf8 })
+  ));
+
+  const zonePts = sim.frames
+    .filter(f => f.phase === 'down' && f.vel.x > 5 && f.t < sim.impactFrame.t + 0.05 && Math.abs(f.headPos.x - 0.05) <= (sim.metrics.impactZone / 200.0))
+    .map(f => new THREE.Vector3(f.headPos.x, f.headPos.y + 0.003, f.headPos.z));
+  if (zonePts.length > 1) {
+    const curve = new THREE.CatmullRomCurve3(zonePts);
+    const tubeGeo = new THREE.TubeGeometry(curve, Math.max(8, zonePts.length), 0.0085, 8, false);
+    const tubeMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+    linesGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+  }
+
+  if (sim.flightPoints.length > 1) {
+    const fPts = sim.flightPoints.map(pt => new THREE.Vector3(pt.x, pt.y, pt.z));
+    linesGroup.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(fPts),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8 })
+    ));
+  }
+
+  if (ghost) {
+    const gHeadPts = ghost.frames.map(f => new THREE.Vector3(f.headPos.x, f.headPos.y, f.headPos.z));
+    const gHeadLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(gHeadPts),
+      new THREE.LineDashedMaterial({ color: 0x94a3b8, dashSize: 0.04, gapSize: 0.03 })
+    );
+    gHeadLine.computeLineDistances();
+    linesGroup.add(gHeadLine);
+
+    if (ghost.flightPoints.length > 1) {
+      const gFlightPts = ghost.flightPoints.map(pt => new THREE.Vector3(pt.x, pt.y, pt.z));
+      const gFlightLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(gFlightPts),
+        new THREE.LineDashedMaterial({ color: 0x94a3b8, dashSize: 1.5, gapSize: 1.0 })
+      );
+      gFlightLine.computeLineDistances();
+      linesGroup.add(gFlightLine);
+    }
+  }
+
+  if (chaosData && chaosData.scatter) {
+    const dotGeo = new THREE.SphereGeometry(0.012, 8, 8);
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    for (const sp of chaosData.scatter) {
+      const m = new THREE.Mesh(dotGeo, dotMat);
+      m.position.set(sp.x, sp.y, sp.z);
+      linesGroup.add(m);
+    }
+  }
+
+  lowPointMarker.position.set(sim.lowPointFrame.headPos.x, 0.018, sim.lowPointFrame.headPos.z);
+}
+
+/**
+ * ============================================================================
+ * 5. UI連動・トラックマン風ダッシュボード更新・イベント登録
+ * ============================================================================
+ */
+function formatDelta(val, base, digits = 1, suffix = '', invertGood = false) {
+  if (base === undefined || base === null) return { text: '-', cls: 'delta-neu' };
+  const diff = val - base;
+  if (Math.abs(diff) < Math.pow(10, -digits) * 0.5) return { text: '0.0' + suffix, cls: 'delta-neu' };
+  const sign = diff > 0 ? '+' : '';
+  const isGood = invertGood ? diff < 0 : diff > 0;
+  return { text: `${sign}${diff.toFixed(digits)}${suffix}`, cls: isGood ? 'delta-pos' : 'delta-neg' };
+}
+
+function setDeltaEl(id, deltaObj) {
+  const el = document.getElementById(id);
+  el.textContent = deltaObj.text;
+  el.className = 'tm-delta ' + deltaObj.cls;
+}
+
+function updateInverseGapDisplay() {
+  if (!currentSim) return;
+  const metricKey = document.getElementById('inv-metric').value;
+  const targetVal = parseFloat(document.getElementById('in-inv-target').value);
+  const unit = metricKey === 'carry' ? 'yd' : 'm/s';
+  document.getElementById('val-inv-target').textContent = `${targetVal.toFixed(1)} ${unit}`;
+
+  const curVal = currentSim.metrics[metricKey];
+  const diff = targetVal - curVal;
+  const gapEl = document.getElementById('inv-gap-text');
+  gapEl.textContent = `現在値 (${curVal.toFixed(1)}${unit}) との差: ${diff >= 0 ? '+' : ''}${diff.toFixed(1)} ${unit}`;
+  gapEl.style.color = Math.abs(diff) < 0.3 ? 'var(--success)' : 'var(--warning)';
+}
+
+/**
+ * ============================================================================
+ * 5b. かんたんシミュレーター（ゴルファーの言葉で選ぶ → 物理パラメータへ変換）
+ * ============================================================================
+ */
+// 各項目の選択肢と、物理パラメータへの対応。'ふつう' の組み合わせ＝基準ショット
+const EASY_ITEMS = [
+  { key: 'tee', label: 'ティーアップ（ボール下端の高さ）', group: '構え',
+    desc: 'ドライバーの標準は 3 cm（ボールの半分がヘッドの上に出る高さ）。番手を変えると、その番手の標準（ドライバー 3 cm、それ以外は地面）に戻ります。高すぎるとヘッドがボールの下をくぐってテンプラ、ドライバーを地面から打つと薄い当たりになりやすい。',
+    choices: [['none', 'なし（地面）'], ['low', '低め 1 cm'], ['mid', 'ふつう 3 cm'], ['high', '高め 4.5 cm']] },
+  { key: 'posture', label: '構え（前傾の深さ）', group: '構え',
+    desc: 'アップライト＝背すじを起こしてボールの近くに立つ。スイング面が立ち、入射が鋭くなります。',
+    choices: [['upright', 'アップライト'], ['normal', 'ふつう'], ['flat', '前傾深め']] },
+  { key: 'hand', label: '手元の高さ', group: '構え',
+    desc: 'ハンドアップ＝トウが下がりフェースが開きやすい・薄い当たり。ハンドダウン＝フェースが閉じやすい・ダフリやすい。ロフトが大きい番手ほど影響大。',
+    choices: [['down', 'ハンドダウン'], ['normal', 'ふつう'], ['up', 'ハンドアップ']] },
+  { key: 'lean', label: '構えたときの手の位置', group: '構え',
+    desc: 'ハンドファーストに構えるとロフトが立ち、上から打ち込む（最下点がボールの先）形になります。',
+    choices: [['none', '真ん中'], ['some', 'ややハンドファースト'], ['strong', '強いハンドファースト']] },
+  { key: 'ball', label: 'ボールの位置（番手の標準から）', group: '構え',
+    desc: '「標準」は番手ごとの基本の位置（ドライバー＝目標側の足のかかと内側、アイアン＝中央より少し目標側、ウェッジ＝ほぼ真ん中）。後ろへ置くほど上から入りロフトが立つ。目標側へ置くほど最下点の後で当たり、上がりやすい。',
+    choices: [['back2', '2個 後ろ'], ['back', '1個 後ろ'], ['normal', '標準'], ['forward', '1個 目標側'], ['forward2', '2個 目標側']] },
+  { key: 'grip', label: 'グリップ', group: '構え',
+    desc: 'ストロング＝インパクトでフェースが閉じやすい（つかまる）。ウィーク＝開きやすい（右へ逃げる・スライス傾向）。',
+    choices: [['weak', 'ウィーク'], ['square', 'スクエア'], ['strong', 'ストロング']] },
+  { key: 'stance', label: 'スタンスの向き', group: '構え',
+    desc: 'オープン＝アウトサイドインの軌道（フェード系）。クローズ＝インサイドアウトの軌道（ドロー系）。',
+    choices: [['open', 'オープン'], ['square', 'スクエア'], ['closed', 'クローズ']] },
+  { key: 'release', label: 'リリース（手首をほどく時機）', group: '動き',
+    desc: '早め＝キャスティング。ヘッドが手前に落ちてダフリ・すくい打ち。遅め（タメる）＝ハンドファーストが強まり、低く右へ出やすい。',
+    choices: [['early', '早め'], ['normal', 'ふつう'], ['late', '遅め（タメる）']] },
+  { key: 'weight', label: '体重移動', group: '動き',
+    desc: '後ろ足に残る＝最下点が手前でダフリ・すくい打ち。しっかり＝最下点が先へ。突っ込む＝最下点が先に行き過ぎ、低い当たり。',
+    choices: [['stay', '後ろ足に残る'], ['normal', 'ふつう'], ['shift', 'しっかり移す'], ['lunge', '突っ込む']] },
+  { key: 'spine', label: '前傾キープ', group: '動き',
+    desc: '起き上がる＝胸が上がってトップ・薄い当たり。沈む＝胸が下がってダフリ。',
+    choices: [['up', '起き上がる'], ['keep', 'キープ'], ['down', '沈む']] },
+  { key: 'head', label: '頭（軸）の安定', group: '動き',
+    desc: 'スイング中に胸の中心がどれだけ揺れるか。大きく動くと打点が毎回ばらつきます（カオスタブの分散も増えます）。',
+    choices: [['still', '動かない'], ['normal', '少し動く'], ['moves', '大きく動く']] },
+  { key: 'power', label: '振る強さ', group: '動き',
+    desc: 'マン振りは速度が出ますが、軸がぶれやすく打点も乱れやすくなります。',
+    choices: [['soft', '7割'], ['easy', '8割'], ['normal', 'いつも通り'], ['full', 'マン振り']] }
+];
+
+// ボール1個 = 4.27 cm
+const BALL_STEPS = { back2: -8.5, back: -4.3, normal: 0, forward: 4.3, forward2: 8.5 };
+// ティーの高さ [mm]
+const TEE_STEPS = { none: 0, low: 10, mid: 30, high: 45 };
+function teeKeyFor(mm) { const hit = Object.entries(TEE_STEPS).find(([, v]) => Math.abs(v - mm) < 1); return hit ? hit[0] : 'custom'; }
+function stdTeeFor(p) { return faceSpec(p).teeStd; }
+const EASY_DEFAULT = { posture: 'normal', hand: 'normal', lean: 'none', ball: 'normal', grip: 'square', stance: 'square',
+                       release: 'normal', weight: 'normal', spine: 'keep', head: 'still', power: 'normal' };
+const easyState = { ...EASY_DEFAULT, tee: teeKeyFor(state.teeHeight) };
+
+// 選択肢 ⇔ 物理パラメータの対応表（かんたんタブの「ふつう」の組み合わせ＝基準ショット）
+const EASY_TABLE = {
+  posture: { upright: { addrTilt: 30 }, normal: { addrTilt: 35 }, flat: { addrTilt: 40 } },
+  hand:    { down: { handHeight: -2.5 }, normal: { handHeight: 0 }, up: { handHeight: 2.5 } },
+  lean:    { none: { addrLean: 0 }, some: { addrLean: 4 }, strong: { addrLean: 8 } },
+  ball:    Object.fromEntries(Object.entries(BALL_STEPS).map(([k, v]) => [k, { ballPos: v }])),
+  tee:     Object.fromEntries(Object.entries(TEE_STEPS).map(([k, v]) => [k, { teeHeight: v }])),
+  grip:    { weak: { faceAngle: 3 }, square: { faceAngle: 0 }, strong: { faceAngle: -3 } },
+  stance:  { open: { fz: -25 }, square: { fz: 20 }, closed: { fz: 65 } },
+  release: { early: { kwrist: 70, trelease: 0.15 }, normal: { kwrist: 110, trelease: 0.18 }, late: { kwrist: 135, trelease: 0.188 } },
+  weight:  { stay: { sway: -2.5, fx: 25 }, normal: { sway: 0, fx: 35 }, shift: { sway: 2.5, fx: 40 }, lunge: { sway: 5.5, fx: 45 } },
+  spine:   { up: { spineOff: -2 }, keep: { spineOff: 0 }, down: { spineOff: 2 } },
+  head:    { still: { headShift: 0 }, normal: { headShift: 1 }, moves: { headShift: 3 } },
+  power:   { soft: { tbody: 55, powShift: 0 }, easy: { tbody: 65, powShift: 0 }, normal: { tbody: 75, powShift: 0 }, full: { tbody: 92, powShift: 1.2 } }
+};
+const LUNGE_FZ = -40;   // 突っ込むと上体が先に出て、軌道はアウトサイドインになりやすい
+const okChoice = (item, v) => !!(EASY_TABLE[item] && EASY_TABLE[item][v]);
+
+// 選択 → 物理パラメータ。'custom'（細かい値）の項目は今の値をそのまま残す
+function easyToParams(e, base = state) {
+  const out = {};
+  const tb = (item) => okChoice(item, e[item]) ? EASY_TABLE[item][e[item]] : null;
+  const addrTilt = tb('posture') ? tb('posture').addrTilt : (base.addrTilt === undefined ? 35 : base.addrTilt);
+  out.addrTilt = addrTilt;
+  const spineOff = tb('spine') ? tb('spine').spineOff : (base.tilt - (base.addrTilt === undefined ? 35 : base.addrTilt));
+  out.tilt = addrTilt + spineOff;
+  for (const item of ['hand', 'lean', 'ball', 'tee', 'grip', 'release', 'weight']) if (tb(item)) Object.assign(out, tb(item));
+  if (tb('stance')) out.fz = tb('stance').fz + (e.weight === 'lunge' ? LUNGE_FZ : 0);
+  if (tb('power')) out.tbody = tb('power').tbody;
+  if (tb('head') || tb('power')) {
+    const head = tb('head') ? tb('head').headShift : Math.max(0, base.shift - (tb('power') ? tb('power').powShift : 0));
+    out.shift = Math.min(8, head + (tb('power') ? tb('power').powShift : 0));
+  }
+  if (EASY_ITEMS.every(it => okChoice(it.key, e[it.key]))) { out.fy = -60; out.elbowFold = 15; out.elbowExtendT = 0.16; }
+  return out;
+}
+
+// 物理パラメータ → いちばん近い選択肢（exact=true なら一致したときだけ、外れは 'custom'）
+function easyFromState(s, exact) {
+  const res = {};
+  const near = (item, distFn) => {
+    let best = null, bd = Infinity;
+    for (const [k, v] of Object.entries(EASY_TABLE[item])) { const d = distFn(v); if (d < bd) { bd = d; best = k; } }
+    return exact && bd > 0.02 ? 'custom' : best;
+  };
+  const addrTilt = s.addrTilt === undefined ? 35 : s.addrTilt;
+  res.posture = near('posture', v => Math.abs(v.addrTilt - addrTilt) / 5);
+  res.hand = near('hand', v => Math.abs(v.handHeight - (s.handHeight || 0)) / 2.5);
+  res.lean = near('lean', v => Math.abs(v.addrLean - (s.addrLean || 0)) / 4);
+  res.ball = near('ball', v => Math.abs(v.ballPos - (s.ballPos || 0)) / 4.3);
+  res.tee = near('tee', v => Math.abs(v.teeHeight - (s.teeHeight || 0)) / 10);
+  res.grip = near('grip', v => Math.abs(v.faceAngle - s.faceAngle) / 3);
+  res.release = near('release', v => Math.hypot((v.kwrist - s.kwrist) / 40, (v.trelease - s.trelease) / 0.02));
+  res.weight = near('weight', v => Math.abs(v.sway - s.sway) / 2.5 + Math.abs(v.fx - s.fx) / 40);
+  const fzBase = s.fz - (res.weight === 'lunge' ? LUNGE_FZ : 0);
+  res.stance = near('stance', v => Math.abs(v.fz - fzBase) / 45);
+  res.spine = near('spine', v => Math.abs(v.spineOff - (s.tilt - addrTilt)) / 2);
+  res.power = near('power', v => Math.abs(v.tbody - s.tbody) / 10);
+  const pShift = okChoice('power', res.power) ? EASY_TABLE.power[res.power].powShift : 0;
+  res.head = near('head', v => Math.abs(v.headShift - (s.shift - pShift)) / 1);
+  return res;
+}
+function easyLabel(item, v) {
+  const it = EASY_ITEMS.find(x => x.key === item);
+  const c = it && it.choices.find(([k]) => k === v);
+  return c ? c[1] : '細かい値';
+}
+// 詳しいタブなどで数値が変わったら、かんたんタブの選択を合わせる
+function syncEasyFromState() {
+  Object.assign(easyState, easyFromState(state, true));
+  renderEasyTab();
+}
+
+function renderEasyTab() {
+  const box = document.getElementById('easy-items');
+  let html = '';
+  let lastGroup = '';
+  for (const it of EASY_ITEMS) {
+    if (it.group !== lastGroup) {
+      html += `<div class="easy-group">${it.group === '構え' ? 'アドレス（構え）' : 'スイング中の動き'}</div>`;
+      lastGroup = it.group;
+    }
+    html += `<div class="param-card easy-card">
+      <div class="param-title">${it.label}</div>
+      <div class="seg" data-easy="${it.key}" style="grid-template-columns: repeat(${it.choices.length}, 1fr);">
+        ${it.choices.map(([v, l]) => `<button class="seg-btn${easyState[it.key] === v ? ' on' : ''}" data-val="${v}">${l}</button>`).join('')}
+      </div>
+      <div class="param-desc">${it.desc}</div>
+    </div>`;
+  }
+  box.innerHTML = html;
+  box.querySelectorAll('.seg').forEach(seg => {
+    seg.querySelectorAll('.seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        easyState[seg.dataset.easy] = btn.dataset.val;
+        seg.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('on', b === btn));
+        applyEasy();
+      });
+    });
+  });
+}
+
+function applyEasy() {
+  Object.assign(state, easyToParams(easyState));
+  syncSlidersFromState();
+  updateUI();
+}
+
+function resetEasy(applyNow) {
+  Object.assign(easyState, EASY_DEFAULT);
+  easyState.tee = teeKeyFor(stdTeeFor(state));
+  renderEasyTab();
+  if (applyNow) applyEasy();
+}
+
+// 球筋・打点・原因をゴルファーの言葉で
+function describeShot(m) {
+  const ftp = m.faceToPath;
+  let curve;
+  if (Math.abs(ftp) < 1.5) curve = 'ほぼまっすぐ';
+  else if (ftp > 0) curve = Math.abs(ftp) < 4 ? 'フェード' : 'スライス';
+  else curve = Math.abs(ftp) < 4 ? 'ドロー' : 'フック';
+  const side = (v) => (v >= 0 ? '左' : '右');
+  const dirTxt = Math.abs(m.offline) < 3 ? 'ほぼ目標方向' : `目標の${side(m.offline)}へ ${Math.abs(m.offline).toFixed(0)} y`;
+  const strike = { clean: 'クリーン', halftop: 'ハーフトップ（薄い）', top: 'トップ', fat: 'ダフリ', whiff: '空振り', sky: 'テンプラ' }[m.strikeType];
+  let height = '';
+  if (m.strikeType === 'clean' || m.strikeType === 'halftop') {
+    height = m.launchAngle < 8 && state.loft < 15 ? '・低い弾道' : (m.maxHeight > 32 ? '・高い弾道' : '');
+  }
+  return { curve, dirTxt, strike, height };
+}
+
+function easyTips(m) {
+  const e = easyState;
+  const tips = [];
+  if (m.strikeType === 'fat') {
+    if (e.weight === 'stay') tips.push('体重が後ろ足に残り、最下点がボールの手前にあります。「しっかり移す」を試してください。');
+    if (e.release === 'early') tips.push('手首が早くほどけて、ヘッドが手前に落ちています。リリースを「ふつう」に。');
+    if (e.spine === 'down') tips.push('前傾が深くなり胸が下がっています。「キープ」を意識。');
+    if (e.hand === 'down') tips.push('ハンドダウンでヒール側が浮き、手前に刺さりやすくなっています。');
+    if (e.posture === 'flat' && tips.length === 0) tips.push('前傾が深い構えで最下点が下がっています。');
+  }
+  if (m.strikeType === 'sky') {
+    tips.push('ヘッドがボールの下をくぐり、フェースの上端（クラウン）に当たっています。');
+    if (m.teeMm > 35) tips.push('ティーが高すぎます。「ふつう 3 cm」に下げてみてください。');
+    if (m.attackAngle < 0) tips.push('上から打ち込んでいます。ボールを「目標側」へ置くと、ヘッドが上がりながら当たります。');
+  }
+  if (state.loft < 15 && m.teeMm < 20 && m.strikeType !== 'clean') tips.push(m.teeMm < 5 ? 'ドライバーを地面から打つと、いつものスイングではヘッドがボールの上側に当たります（直ドラは難しい）。ティーアップを「ふつう」に。' : 'ティーが低く、ボールがフェースの下側〜リーディングエッジに当たっています。「ふつう 3 cm」に上げてみてください。');
+  if (m.strikeType === 'clean' && Math.abs(m.faceImpact) > 8) tips.push(m.faceImpact > 0 ? `フェースの上め（+${m.faceImpact.toFixed(0)} mm）で当たり、高打ち出し・低スピンになっています。` : `フェースの下め（${m.faceImpact.toFixed(0)} mm）で当たり、低打ち出し・スピン多めになっています。`);
+  if (m.strikeType === 'top' || m.strikeType === 'halftop' || m.strikeType === 'whiff') {
+    if (e.spine === 'up') tips.push('インパクトで起き上がり、胸が上がって打点が上がっています。前傾「キープ」を。');
+    if (e.hand === 'up') tips.push('ハンドアップでリーディングエッジが浮いています。手元を「ふつう」に。');
+    if (e.release === 'late') tips.push('タメすぎでヘッドが下りきる前に当たっています。リリースを「ふつう」に。');
+    if (e.release === 'early') tips.push('早くほどけて最下点を過ぎ、ヘッドが上がりながら当たっています。');
+    if (e.weight === 'stay') tips.push('後ろ足に残って最下点が手前に来て、ボールの所ではヘッドが上がっています。');
+    if (e.weight === 'lunge') tips.push('上体が目標側へ突っ込み、スイングの中心がボールより前に出ています。体重移動は「しっかり移す」程度に。');
+    if (e.ball === 'forward' && state.loft >= 15) tips.push('アイアンでボールが目標寄りだと、最下点を過ぎてから当たります。');
+    if (e.head === 'moves' || e.power === 'full') tips.push('軸が揺れて打点の高さがずれています。振る強さや頭の安定を見直してください。');
+  }
+  if (m.strikeType === 'clean') {
+    if (m.faceToPath > 4) tips.push(e.grip === 'weak' ? 'ウィークグリップでフェースが軌道に対して開き、スライスしています。' : 'フェースが軌道に対して開いています。グリップを「ストロング」寄りにすると曲がりが減ります。');
+    if (m.faceToPath < -4) tips.push(e.grip === 'strong' ? 'ストロンググリップでフェースが閉じ、フックしています。' : 'フェースが軌道に対して閉じています。');
+    if (Math.abs(m.lieFace) > 1.5) tips.push(`手元の高さでライ角がずれ、フェースが ${Math.abs(m.lieFace).toFixed(1)}° ${m.lieFace > 0 ? '開いて' : '閉じて'}います（ロフトが大きいほど影響大）。`);
+    if (state.loft < 15 && m.attackAngle < -2) tips.push('ドライバーで上から入っています。ボールを「目標寄り」にすると打ち出しが上がり、スピンが減ります。');
+    if (state.loft >= 25 && m.attackAngle > 0) tips.push('アイアンですくい打ちになっています。ハンドファーストやボールを少し後ろへ。');
+  }
+  if (m.romWorst !== 'ok') tips.push('人間の可動域・筋力の上限付近です（関節・面タブの「可動域チェック」参照）。');
+  if (tips.length === 0) tips.push(m.strikeType === 'clean' ? '良いインパクトです。ここから1項目ずつ変えて、球筋の変化を比べてみてください。' : '複数の要素が重なっています。いったん「全部ふつうに戻す」から1項目ずつ試してください。');
+  return tips.slice(0, 3);
+}
+
+function renderEasyResult(sim) {
+  const m = sim.metrics;
+  const d = describeShot(m);
+  const bp = describeBallPosition(sim, state.handedness);
+  const cls = m.strikeType === 'clean' ? 'var(--success)' : (m.strikeType === 'halftop' ? 'var(--warning)' : 'var(--danger)');
+  document.getElementById('easy-result').innerHTML = `
+    <div class="easy-res-row"><span>打点</span><b style="color:${cls};">${d.strike}</b></div>
+    <div class="easy-res-row"><span>球筋</span><b>${d.curve}${d.height}（${d.dirTxt}）</b></div>
+    <div class="easy-res-row"><span>飛距離</span><b>キャリー ${m.carry.toFixed(0)} y / トータル ${m.total.toFixed(0)} y</b></div>
+    <div class="easy-res-row"><span>ボール位置</span><b>${bp.zone}（${bp.sideTxt}）</b></div>
+    <div class="easy-res-row"><span>ヘッドスピード</span><b>${m.clubSpeed.toFixed(1)} m/s（入射 ${m.attackAngle >= 0 ? '+' : ''}${m.attackAngle.toFixed(1)}°）</b></div>
+    <ul class="easy-tips">${easyTips(m).map(t => `<li>${t}</li>`).join('')}</ul>`;
+}
+
+/**
+ * ============================================================================
+ * 5c. 「何を何に変えたか」パネル（最適解・処方箋・かんたん最適化の適用時）
+ * ============================================================================
+ */
+// 数値の名前・単位・表示桁・「変わった」とみなす差
+const PARAM_INFO = {
+  faceAngle:    ['フェースの向き', '°', 1, 0.25],
+  elbowFold:    ['リード肘の曲がり（トップ）', '°', 0, 1],
+  elbowExtendT: ['肘を伸ばす時刻', 's', 3, 0.004],
+  shift:        ['胸の揺れ（頭・軸）', 'cm', 1, 0.15],
+  tilt:         ['スイング中の前傾', '°', 1, 0.4],
+  kwrist:       ['タメを保つ力', 'Nm/rad', 0, 4],
+  trelease:     ['手首をほどき始める時刻', 's', 3, 0.004],
+  sway:         ['体重移動（標準からの増減）', 'cm', 1, 0.25],
+  tbody:        ['振る力（体幹トルク）', 'Nm', 0, 1.5],
+  fx:           ['グリップ力 Fx（目標方向）', 'N', 0, 2],
+  fy:           ['グリップ力 Fy（引き下ろし）', 'N', 0, 2],
+  fz:           ['スイング面の向き Fz', 'N', 0, 3],
+  height:       ['身長', 'cm', 1, 0.4],
+  mclub:        ['クラブ総重量', 'g', 0, 2],
+  mhead:        ['ヘッド重量', 'g', 0, 2],
+  lclub:        ['クラブ長', 'm', 3, 0.004],
+  loft:         ['ロフト', '°', 1, 0.4],
+  addrTilt:     ['アドレスの前傾', '°', 1, 0.4],
+  handHeight:   ['手元の高さ', 'cm', 1, 0.2],
+  addrLean:     ['構えのハンドファースト', '°', 1, 0.4],
+  ballPos:      ['ボール位置（標準から）', 'cm', 1, 0.3],
+  teeHeight:    ['ティーの高さ', 'mm', 0, 1]
+};
+// 数値がどの「かんたん」項目に当たるか（その項目だけ変えた効果を出すためのまとまり）
+const PARAM_GROUP = {
+  addrTilt: 'posture', tilt: 'spine', handHeight: 'hand', addrLean: 'lean', ballPos: 'ball', teeHeight: 'tee',
+  faceAngle: 'grip', fz: 'stance', kwrist: 'release', trelease: 'release', sway: 'weight', fx: 'weight',
+  shift: 'head', tbody: 'power', fy: 'pull', elbowFold: 'elbow', elbowExtendT: 'elbow',
+  height: 'body', mclub: 'club', mhead: 'club', lclub: 'club', loft: 'club'
+};
+const GROUP_NAME = { pull: '引き下ろす力', elbow: '肘の使い方', body: '体格', club: 'クラブ' };
+
+function changedKeys(a, b) {
+  return Object.keys(PARAM_INFO).filter(k => a[k] !== undefined && b[k] !== undefined && Math.abs(a[k] - b[k]) >= PARAM_INFO[k][3]);
+}
+function fmtParam(k, v) {
+  const [, u, d] = PARAM_INFO[k];
+  if (k === 'teeHeight') return v < 0.5 ? 'なし（地面）' : `${(v / 10).toFixed(1)} cm`;
+  return `${(+v).toFixed(d)} ${u}`;
+}
+function shotSummary(m) {
+  const d = describeShot(m);
+  return { strike: d.strike, curve: d.curve, carry: m.carry, hs: m.clubSpeed, off: m.offline };
+}
+function signed(v, d = 0) { return (v >= 0 ? '+' : '') + v.toFixed(d); }
+
+// before → after の変化を「1つずつ変えていくと、こうなる」の順に表示する
+function applyGroup(X, g, ks, after) {
+  const Y = { ...X };
+  for (const k of ks) { if (k === 'tilt' || k === 'addrTilt') continue; Y[k] = after[k]; }
+  const at = (o) => (o.addrTilt === undefined ? 35 : o.addrTilt);
+  if (g === 'posture') { const off = X.tilt - at(X); Y.addrTilt = at(after); Y.tilt = at(after) + off; }
+  if (g === 'spine') { Y.tilt = at(Y) + (after.tilt - at(after)); }
+  return Y;
+}
+function stepScore(m) {
+  const strikePen = m.strikeType === 'clean' ? 0 : (m.strikeType === 'halftop' ? -60 : -250);
+  return m.carry - 0.45 * Math.abs(m.offline) + strikePen;
+}
+function showChanges(title, before, after, beforeSim, afterSim) {
+  const at = (o) => (o.addrTilt === undefined ? 35 : o.addrTilt);
+  const keys = changedKeys(before, after).filter(k => k !== 'tilt');
+  const groups = {};
+  for (const k of keys) (groups[PARAM_GROUP[k] || 'other'] = groups[PARAM_GROUP[k] || 'other'] || []).push(k);
+  // スイング中の前傾は「アドレスからの変化分」が変わったときだけ「前傾キープ」の変更として扱う
+  if (Math.abs((after.tilt - at(after)) - (before.tilt - at(before))) >= 0.4) groups.spine = ['tilt'];
+
+  const eb = easyFromState(before, false), ea = easyFromState(after, false);
+  const panel = document.getElementById('change-panel');
+  const b = shotSummary(beforeSim.metrics), a = shotSummary(afterSim.metrics);
+
+  // 結果が良くなる順に1つずつ足していく
+  const steps = [];
+  let cur = { ...before }, curM = beforeSim.metrics;
+  const remaining = Object.keys(groups);
+  while (remaining.length) {
+    let bestIdx = 0, bestState = null, bestM = null, bestSc = -Infinity;
+    remaining.forEach((g, i) => {
+      const st2 = applyGroup(cur, g, groups[g], after);
+      const m = runPhysicsSimulation(st2).metrics;
+      const sc = stepScore(m);
+      if (sc > bestSc) { bestSc = sc; bestIdx = i; bestState = st2; bestM = m; }
+    });
+    const g = remaining.splice(bestIdx, 1)[0];
+    steps.push({ g, ks: groups[g], prevM: curM, m: bestM });
+    cur = bestState; curM = bestM;
+  }
+
+  const numTxt = (g, ks) => {
+    if (g === 'spine') {
+      const ob = before.tilt - at(before), oa = after.tilt - at(after);
+      return `アドレスからの前傾の変化 ${signed(ob, 1)}° → ${signed(oa, 1)}°`;
+    }
+    return ks.map(k => `${PARAM_INFO[k][0]} ${fmtParam(k, before[k])} → ${fmtParam(k, after[k])}`).join('、');
+  };
+  const marks = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭'];
+  const list = steps.length === 0
+    ? '<div class="cp-none">変わった項目はありません（今の設定がすでに一番良い結果でした）。</div>'
+    : steps.map((s, i) => {
+        const isEasy = !!EASY_TABLE[s.g];
+        const name = isEasy ? EASY_ITEMS.find(x => x.key === s.g).label : (GROUP_NAME[s.g] || 'その他');
+        const easyTxt = isEasy && eb[s.g] !== ea[s.g] ? `${easyLabel(s.g, eb[s.g])} → <b>${easyLabel(s.g, ea[s.g])}</b>` : '';
+        const d = describeShot(s.m);
+        const gain = s.m.carry - s.prevM.carry;
+        return `<div class="cp-item">
+          <div class="cp-name">${marks[i] || (i + 1) + '.'} ${name}${easyTxt ? '：' + easyTxt : ''}</div>
+          <div class="cp-nums">${numTxt(s.g, s.ks)}</div>
+          <div class="cp-eff ${gain >= 0 ? 'up' : 'down'}">→ キャリー ${s.m.carry.toFixed(0)} y（${signed(gain)}）・${d.strike}・${d.curve}</div>
+        </div>`;
+      }).join('');
+  const res = `
+    <div class="cp-res"><span>キャリー</span><b>${b.carry.toFixed(0)} → ${a.carry.toFixed(0)} y（${signed(a.carry - b.carry)}）</b></div>
+    <div class="cp-res"><span>ヘッドスピード</span><b>${b.hs.toFixed(1)} → ${a.hs.toFixed(1)} m/s</b></div>
+    <div class="cp-res"><span>打点</span><b>${b.strike} → ${a.strike}</b></div>
+    <div class="cp-res"><span>球筋</span><b>${b.curve} → ${a.curve}</b></div>`;
+  panel.innerHTML = `
+    <div class="cp-head"><span>${title}</span><button id="cp-close" aria-label="閉じる">閉じる</button></div>
+    <div class="cp-sec">結果（元の設定 → 適用後）</div>${res}
+    <div class="cp-sec">何を何に変えたか（1つずつ足していった順）</div>
+    <div class="cp-res"><span>元の設定</span><b>キャリー ${b.carry.toFixed(0)} y・${b.strike}・${b.curve}</b></div>${list}
+    <div class="cp-note">上から順に1つずつ変えたときの結果です。最後の行が適用後の結果になります。</div>`;
+  panel.style.display = 'block';
+  document.getElementById('cp-close').onclick = () => { panel.style.display = 'none'; };
+}
+
+// 悪いくせ（おすすめとしては選ばない選択肢）
+const EASY_FAULTS = {
+  spine: ['up', 'down'], head: ['normal', 'moves'], weight: ['stay', 'lunge'], release: ['early'], power: ['full']
+};
+
+// ---- かんたん最適化：選択肢の中から、目的に合う組み合わせを探す（変える項目は少ないほど良い） ----
+function easyScore(m, goal, nChanged) {
+  const strikePen = m.strikeType === 'clean' ? 0 : (m.strikeType === 'halftop' ? -60 : -250);
+  const romPen = m.romWorst === 'over' ? -800 : (m.romWorst === 'warn' ? -3 : 0);
+  const fewer = -1.5 * nChanged;
+  if (goal === 'straight') return -3 * Math.abs(m.offline) - 2 * Math.abs(m.faceToPath) + 0.15 * m.carry + strikePen + romPen + fewer;
+  if (goal === 'stable') return 4 * m.impactZone + 0.25 * m.carry - 0.45 * Math.abs(m.offline) + strikePen + romPen + fewer;
+  return m.carry - 0.45 * Math.abs(m.offline) + strikePen + romPen + fewer;
+}
+function runEasyOptimize() {
+  const goal = document.getElementById('easy-goal').value;
+  const before = { ...state };
+  const beforeSim = currentSim;
+  const start = easyFromState(state, false);
+  const fixed = new Set(['tee']);   // ティーは番手で決まるので動かさない
+  const diffCount = (e) => EASY_ITEMS.filter(it => e[it.key] !== start[it.key]).length;
+  const evalE = (e) => easyScore(runPhysicsSimulation({ ...state, ...easyToParams(e, state) }).metrics, goal, diffCount(e));
+  let best = { ...start };
+  let bestScore = evalE(best);
+  for (let round = 0; round < 3; round++) {
+    let improved = false;
+    for (const it of EASY_ITEMS) {
+      if (fixed.has(it.key)) continue;
+      for (const [v] of it.choices) {
+        if (v === best[it.key]) continue;
+        if ((EASY_FAULTS[it.key] || []).includes(v)) continue;   // 悪いくせはおすすめしない
+        const cand = { ...best, [it.key]: v };
+        const sc = evalE(cand);
+        if (sc > bestScore + 0.05) { bestScore = sc; best = cand; improved = true; }
+      }
+    }
+    if (!improved) break;
+  }
+  Object.assign(easyState, best);
+  renderEasyTab();
+  applyEasy();
+  const goalName = { carry: 'いちばん飛ぶ', straight: 'まっすぐ飛ぶ', stable: 'ミスに強い' }[goal];
+  showChanges(`かんたん最適化（${goalName}）`, before, { ...state }, beforeSim, currentSim);
+}
+
+function renderRomCard(rom) {
+  const statusText = { ok: 'OK', warn: '上限付近', over: '超過' };
+  document.getElementById('rom-list').innerHTML = rom.items.map(it =>
+    `<span class="rl" title="${it.note}">${it.label}</span><span class="rv">${it.val.toFixed(it.fmt)} ${it.unit}</span><span class="rs ${it.status}">${statusText[it.status]}</span>`
+  ).join('');
+  const card = document.getElementById('rom-card');
+  card.classList.toggle('rom-warn', rom.worst === 'warn');
+  card.classList.toggle('rom-over', rom.worst === 'over');
+  const sum = document.getElementById('rom-summary');
+  sum.textContent = rom.worst === 'ok' ? 'すべて範囲内' : (rom.worst === 'warn' ? '上限付近あり' : '可動域超過あり');
+  sum.style.color = rom.worst === 'ok' ? 'var(--success)' : (rom.worst === 'warn' ? 'var(--warning)' : 'var(--danger)');
+}
+
+function updateUI() {
+  currentSim = runPhysicsSimulation(state);
+  const chaosData = evaluateChaosDispersion(state);
+  if (!ghostSim) ghostSim = JSON.parse(JSON.stringify(currentSim));
+
+  const m = currentSim.metrics;
+  const g = ghostSim.metrics;
+
+  const badge = document.getElementById('strike-badge');
+  badge.textContent = `打点判定: ${m.strikeLabel}`;
+  badge.className = 'strike-badge ' + (
+    m.strikeType === 'clean' ? 'strike-clean' :
+    m.strikeType === 'halftop' ? 'strike-warn' : 'strike-danger'
+  );
+
+  document.getElementById('tm-clubspeed').textContent = m.clubSpeed.toFixed(1);
+  setDeltaEl('d-clubspeed', formatDelta(m.clubSpeed, g.clubSpeed, 1));
+
+  document.getElementById('tm-attack').textContent = (m.attackAngle >= 0 ? '+' : '') + m.attackAngle.toFixed(1);
+  setDeltaEl('d-attack', formatDelta(m.attackAngle, g.attackAngle, 1));
+
+  const pStr = `${m.clubPath >= 0 ? '+' : ''}${m.clubPath.toFixed(1)}`;
+  const fStr = `${m.faceAngle >= 0 ? '+' : ''}${m.faceAngle.toFixed(1)}`;
+  document.getElementById('tm-pathface').textContent = `${pStr} / ${fStr}`;
+  const faceEl = document.getElementById('d-face');
+  faceEl.textContent = Math.abs(m.faceAngle) < 0.2 ? 'SQ' : (m.faceAngle > 0 ? 'OPEN' : 'CLOSE');
+  faceEl.className = 'tm-delta ' + (Math.abs(m.faceAngle) <= 2.0 ? 'delta-pos' : 'delta-neu');
+
+  document.getElementById('tm-zone').textContent = m.impactZone.toFixed(1);
+  setDeltaEl('d-zone', formatDelta(m.impactZone, g.impactZone, 1));
+
+  document.getElementById('tm-lowpoint').textContent = (m.lowPoint >= 0 ? '+' : '') + m.lowPoint.toFixed(1);
+  setDeltaEl('d-lowpoint', formatDelta(m.lowPoint, g.lowPoint, 1));
+
+  document.getElementById('tm-strike').textContent = (m.faceImpact >= 0 ? '+' : '') + m.faceImpact.toFixed(1);
+  const strikeEl = document.getElementById('d-strike');
+  strikeEl.textContent = m.strikeType.toUpperCase();
+  strikeEl.className = 'tm-delta ' + (m.strikeType === 'clean' ? 'delta-pos' : 'delta-neg');
+
+  document.getElementById('tm-ballspeed').textContent = m.ballSpeed.toFixed(1);
+  setDeltaEl('d-ballspeed', formatDelta(m.ballSpeed, g.ballSpeed, 1));
+
+  document.getElementById('tm-smash').textContent = m.smashFactor.toFixed(2);
+  setDeltaEl('d-smash', formatDelta(m.smashFactor, g.smashFactor, 2));
+
+  document.getElementById('tm-launch').textContent = m.launchAngle.toFixed(1);
+  setDeltaEl('d-launch', formatDelta(m.launchAngle, g.launchAngle, 1));
+
+  document.getElementById('tm-spin').textContent = Math.round(m.spinRate);
+  setDeltaEl('d-spin', formatDelta(m.spinRate, g.spinRate, 0));
+
+  document.getElementById('tm-carry').textContent = m.carry.toFixed(1);
+  setDeltaEl('d-carry', formatDelta(m.carry, g.carry, 1));
+
+  document.getElementById('tm-total').textContent = m.total.toFixed(1);
+  const offEl = document.getElementById('d-offline');
+  offEl.textContent = `${m.offline >= 0 ? 'L' : 'R'}${Math.abs(m.offline).toFixed(1)}y`;
+  offEl.className = 'tm-delta ' + (Math.abs(m.offline) < 8 ? 'delta-pos' : 'delta-neg');
+
+  document.getElementById('val-chaos-disp').textContent = `±${chaosData.rmsMm.toFixed(1)} mm`;
+  document.getElementById('val-lowpoint-detail').textContent = `${m.lowPoint >= 0 ? '+' : ''}${m.lowPoint.toFixed(1)} cm (${m.lowPoint >= 0 ? '目標側' : '手前'})`;
+  document.getElementById('val-elbow-imp').textContent = `${Math.round(m.elbowExtPct)}% (残角 ${m.elbowRemDeg.toFixed(1)}°)`;
+  document.getElementById('val-rarc').textContent = `${m.rArc.toFixed(2)} m`;
+  renderRomCard(currentSim.rom);
+  renderEasyResult(currentSim);
+  document.getElementById('tm-summary-line').textContent =
+    `クラブ: ${state.clubName} (${Math.round(state.mclub)}g) | ボール: ${describeBallPosition(currentSim, state.handedness).zone} | 身長: ${state.height.toFixed(1)} cm | 打席: ${state.handedness}`;
+  { const bp = describeBallPosition(currentSim, state.handedness); document.getElementById('ballpos-detail').textContent = `${bp.zone}（${bp.sideTxt}・ボール約${bp.balls.toFixed(1)}個分）`; }
+
+  updateInverseGapDisplay();
+  rebuildTrails(currentSim, ghostSim, chaosData);
+}
+
+function syncSlidersFromState() {
+  const map = [
+    ['faceAngle', 'in-face', 'val-face', v => `${v > 0 ? '+' : ''}${v.toFixed(1)}° (${Math.abs(v) < 0.2 ? 'スクエア' : (v > 0 ? 'オープン' : 'クローズ')})`],
+    ['elbowFold', 'in-elbowfold', 'val-elbowfold', v => `${v.toFixed(1)}°`],
+    ['elbowExtendT', 'in-elbowext', 'val-elbowext', v => `${v.toFixed(3)} s`],
+    ['shift', 'in-shift', 'val-shift', v => `${v.toFixed(1)} cm`],
+    ['tilt', 'in-tilt', 'val-tilt', v => `${v.toFixed(1)}°`],
+    ['kwrist', 'in-kwrist', 'val-kwrist', v => `${Math.round(v)} Nm/rad`],
+    ['trelease', 'in-trelease', 'val-trelease', v => `${v.toFixed(3)} s`],
+    ['sway', 'in-sway', 'val-sway', v => `${v.toFixed(1)} cm`],
+    ['tbody', 'in-tbody', 'val-tbody', v => `${Math.round(v)} Nm`],
+    ['fx', 'in-fx', 'val-fx', v => `${Math.round(v)} N`],
+    ['fy', 'in-fy', 'val-fy', v => `${Math.round(v)} N`],
+    ['fz', 'in-fz', 'val-fz', v => `${Math.round(v)} N`],
+    ['height', 'in-height', 'val-height', v => `${v.toFixed(1)} cm`],
+    ['mclub', 'in-mclub', 'val-mclub', v => `${Math.round(v)} g`],
+    ['mhead', 'in-mhead', 'val-mhead', v => `${Math.round(v)} g`],
+    ['lclub', 'in-lclub', 'val-lclub', v => `${v.toFixed(3)} m`],
+    ['loft', 'in-loft', 'val-loft', v => `${v.toFixed(1)}°`],
+    ['ballPos', 'in-ballpos', 'val-ballpos', v => Math.abs(v) < 0.25 ? '標準' : `${v > 0 ? '+' : ''}${v.toFixed(1)} cm`],
+    ['teeHeight', 'in-tee', 'val-tee', v => v < 0.5 ? 'なし（地面）' : `${(v / 10).toFixed(1)} cm`]
+  ];
+  for (const [key, inId, valId, fmt] of map) {
+    document.getElementById(inId).value = state[key];
+    document.getElementById(valId).textContent = fmt(state[key]);
+  }
+  if (state.clubKey && document.getElementById('club-preset').value !== state.clubKey) {
+    document.getElementById('club-preset').value = state.clubKey;
+  }
+  const ec = document.getElementById('easy-club');
+  if (ec && state.clubKey && ec.value !== state.clubKey) ec.value = state.clubKey;
+}
+
+[
+  ['faceAngle', 'in-face'], ['elbowFold', 'in-elbowfold'], ['elbowExtendT', 'in-elbowext'],
+  ['shift', 'in-shift'], ['tilt', 'in-tilt'], ['kwrist', 'in-kwrist'],
+  ['trelease', 'in-trelease'], ['sway', 'in-sway'], ['tbody', 'in-tbody'],
+  ['fx', 'in-fx'], ['fy', 'in-fy'], ['fz', 'in-fz'],
+  ['height', 'in-height'], ['mclub', 'in-mclub'], ['mhead', 'in-mhead'],
+  ['lclub', 'in-lclub'], ['loft', 'in-loft'], ['ballPos', 'in-ballpos'], ['teeHeight', 'in-tee']
+].forEach(([key, id]) => {
+  document.getElementById(id).addEventListener('input', (e) => {
+    state[key] = parseFloat(e.target.value);
+    syncSlidersFromState();
+    updateUI();
+    syncEasyFromState();   // かんたんタブの選択も合わせる（段階にない値なら何も選ばない）
+  });
+});
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+const SVG_LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const SVG_UNLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
+function renderLockBtn(btn) {
+  const k = btn.dataset.lock;
+  btn.classList.toggle('locked', !!locks[k]);
+  btn.innerHTML = locks[k] ? SVG_LOCK + '定数固定' : SVG_UNLOCK + '変数';
+}
+document.querySelectorAll('.lock-btn').forEach(btn => {
+  renderLockBtn(btn);
+  btn.addEventListener('click', () => {
+    const k = btn.dataset.lock;
+    locks[k] = !locks[k];
+    renderLockBtn(btn);
+    const count = Object.values(locks).filter(Boolean).length;
+    document.getElementById('lock-count-label').textContent = `固定中: ${count}項目`;
+  });
+});
+
+document.getElementById('preset-select').addEventListener('change', (e) => {
+  const preset = SWING_PRESETS[e.target.value];
+  if (preset) {
+    Object.assign(state, { addrTilt: 35, handHeight: 0, addrLean: 0, ballPos: 0, teeHeight: preset.loft < 15 ? 30 : 0 }, preset);
+    resetEasy(false);
+    syncSlidersFromState();
+    updateUI();
+  }
+});
+
+document.getElementById('club-preset').addEventListener('change', (e) => {
+  const c = CLUB_PRESETS[e.target.value];
+  if (c) {
+    state.clubKey = e.target.value;
+    state.teeHeight = c.loft < 15 ? 30 : 0;
+    easyState.tee = teeKeyFor(state.teeHeight);
+    renderEasyTab();
+    state.clubName = c.name;
+    state.loft = c.loft;
+    state.lclub = c.lclub;
+    state.mclub = c.mclub;
+    state.mhead = c.mhead;
+    syncSlidersFromState();
+    updateUI();
+  }
+});
+
+document.getElementById('btn-handedness').addEventListener('click', (e) => {
+  state.handedness = state.handedness === 'Left' ? 'Right' : 'Left';
+  e.target.textContent = state.handedness === 'Left' ? '左打ち' : '右打ち';
+  ghostSim = null;
+  updateUI();
+  setCameraView(document.getElementById('camera-select').value);
+});
+
+// 初期設定に戻す：技術・構え・ボール位置・ティー・クラブの数値・身長を初期値へ（番手・打席・定数ロックはそのまま）
+document.getElementById('btn-reset-all').addEventListener('click', () => {
+  const key = state.clubKey && CLUB_PRESETS[state.clubKey] ? state.clubKey : 'driver';
+  const c = CLUB_PRESETS[key];
+  const base = { ...SWING_PRESETS.baseline };
+  delete base.clubKey; delete base.clubName; delete base.mclub; delete base.mhead; delete base.lclub; delete base.loft;
+  Object.assign(state, base, {
+    height: 155.0,
+    clubKey: key, clubName: c.name, loft: c.loft, lclub: c.lclub, mclub: c.mclub, mhead: c.mhead,
+    addrTilt: 35, handHeight: 0, addrLean: 0, ballPos: 0, teeHeight: c.loft < 15 ? 30 : 0
+  });
+  document.getElementById('preset-select').value = 'baseline';
+  resetEasy(false);
+  syncSlidersFromState();
+  updateUI();
+  if (typeof restartShot === 'function') restartShot();
+});
+
+document.getElementById('btn-set-ghost').addEventListener('click', () => {
+  ghostSim = JSON.parse(JSON.stringify(currentSim));
+  updateUI();
+});
+
+function setCameraView(view) {
+  const s = state.handedness === 'Left' ? 1 : -1;
+  switch (view) {
+    case 'free':   camera.position.set(-3.0, 1.9, 3.4 * s); controls.target.set(0.15, 0.8, 0.7 * s); break;
+    case 'dtl':    camera.position.set(-3.6, 1.35, 0.75 * s); controls.target.set(8, 0.7, 0.2 * s); break;
+    case 'faceon': camera.position.set(0.05, 1.05, -2.7 * s); controls.target.set(0.05, 0.85, 0.9 * s); break;
+    case 'top':    camera.position.set(0.05, 5.2, 0.75 * s + 0.01); controls.target.set(0.05, 0, 0.75 * s); break;
+    case 'impact': camera.position.set(-0.6, 0.45, -0.9 * s); controls.target.set(0.05, 0.12, 0); break;
+  }
+  controls.update();
+}
+document.getElementById('camera-select').addEventListener('change', (e) => setCameraView(e.target.value));
+
+// 逆算コンサルのターゲット種別変更時レンジ自動調整
+document.getElementById('inv-metric').addEventListener('change', (e) => {
+  const sl = document.getElementById('in-inv-target');
+  if (e.target.value === 'clubSpeed') {
+    sl.min = 25; sl.max = 52; sl.step = 0.5; sl.value = 43.0;
+  } else if (e.target.value === 'carry') {
+    sl.min = 70; sl.max = 285; sl.step = 1; sl.value = 235;
+  } else {
+    sl.min = 35; sl.max = 76; sl.step = 0.5; sl.value = 63.0;
+  }
+  updateInverseGapDisplay();
+});
+document.getElementById('in-inv-target').addEventListener('input', updateInverseGapDisplay);
+document.getElementById('btn-run-consult').addEventListener('click', generateConsultingReport);
+
+// 最適解探索エンジン
+document.getElementById('btn-optimize').addEventListener('click', () => {
+  const goal = document.getElementById('opt-goal').value;
+  const statusEl = document.getElementById('opt-status');
+  statusEl.textContent = '探索中...';
+
+  function scoreCandidate(cand) {
+    const sim = runPhysicsSimulation(cand);
+    const m = sim.metrics;
+    const strikePenalty = m.strikeType === 'clean' ? 0 : (m.strikeType === 'halftop' ? -60 : -250);
+    const romPenalty = m.romWorst === 'over' ? -800 : (m.romWorst === 'warn' ? -3 : 0);
+    const offlinePenalty = -Math.abs(m.offline) * 0.45;
+
+    if (goal === 'max_carry') {
+      return m.carry + strikePenalty + offlinePenalty + romPenalty;
+    } else if (goal === 'max_zone') {
+      return m.impactZone * 4.0 + m.carry * 0.25 + strikePenalty + offlinePenalty + romPenalty;
+    } else {
+      return m.ballSpeed * 3.5 + strikePenalty + offlinePenalty + romPenalty;
+    }
+  }
+
+  const beforeState = { ...state };
+  const beforeSim = currentSim;
+  let bestState = { ...state };
+  if (!locks.shift) bestState.shift = 0.0;
+  let bestScore = scoreCandidate(bestState);
+
+  const unlockedKeys = Object.keys(locks).filter(k => !locks[k] && k !== 'shift');
+
+  for (let iter = 0; iter < 260; iter++) {
+    const cand = { ...bestState };
+    const temp = Math.max(0.08, 1.0 - iter / 260);
+    for (const k of unlockedKeys) {
+      const [minV, maxV] = PARAM_BOUNDS[k];
+      const span = (maxV - minV) * 0.35 * temp;
+      const nextV = cand[k] + (Math.random() * 2 - 1) * span;
+      cand[k] = Math.min(maxV, Math.max(minV, nextV));
+    }
+    const sc = scoreCandidate(cand);
+    if (sc > bestScore) {
+      bestScore = sc;
+      bestState = cand;
+    }
+  }
+
+  Object.assign(state, bestState);
+  syncSlidersFromState();
+  updateUI();
+
+  const resM = currentSim.metrics;
+  statusEl.textContent = `最適解を適用完了！ Carry: ${resM.carry.toFixed(1)}yd / Zone: ${resM.impactZone.toFixed(1)}cm（3D画面の右上に変更点）`;
+  syncEasyFromState();
+  const goalName = { max_carry: '最大キャリー', max_zone: '最長インパクトゾーン', max_ballspeed: '最大ボール初速' }[goal];
+  showChanges(`最適解を探索（${goalName}）`, beforeState, { ...state }, beforeSim, currentSim);
+});
+
+/**
+ * ============================================================================
+ * 6. アニメーションループ＆タイムラインスクラブ
+ * ============================================================================
+ */
+let isPlaying = true;
+let slowMo = false;
+let followBall = true;         // ボールをカメラで追いかける
+let animT = 0;                 // 再生中のスイング時刻 [s]（トップ＝0、テークバックは負）
+let shotClock = null;          // インパクトからの経過時間 [s]（ボールの飛行・ラン用。インパクト前は null）
+let swingDone = false;         // フィニッシュまで再生し終えた（ボールの着地を待っている）
+let followingNow = false;
+const HOLD_START = 0.20;       // アドレスで止める時間
+const HOLD_AFTER_BALL = 1.3;   // ボールが止まってから次のショットまで [s]
+const ROLL_TIME = 1.6;         // 着地後のランにかける時間 [s]
+
+function simTimeRange(sim) {
+  const fr = sim.frames;
+  return { t0: fr[0].t, t1: fr[fr.length - 1].t };
+}
+function frameAtTime(sim, t) {
+  const fr = sim.frames;
+  let lo = 0, hi = fr.length - 1;
+  if (t <= fr[0].t) return fr[0];
+  if (t >= fr[hi].t) return fr[hi];
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (fr[mid].t <= t) lo = mid; else hi = mid;
+  }
+  return fr[lo];
+}
+function phaseName(t, sim) {
+  const impT = sim.impactFrame.t;
+  const { t0 } = simTimeRange(sim);
+  if (t <= t0 + 0.02) return 'アドレス';
+  if (t < -0.005) return 'テークバック';
+  if (t < 0.005) return 'トップ';
+  if (t < impT - 0.004) return 'ダウンスイング';
+  if (t <= impT + 0.004) return 'インパクト';
+  if (t < impT + 0.22) return 'フォロースルー';
+  return 'フィニッシュ';
+}
+
+// ---- ボールの飛行（弾道計算の点列を時間どおりにたどる）＋着地後のラン ----
+function ballTimeline(sim) {
+  const fp = sim.flightPoints || [];
+  const flightDur = fp.length > 1 ? (fp.length - 1) * 0.01 : 0;
+  const rollM = Math.max(0, (sim.metrics.total - sim.metrics.carry) / 1.09361);
+  const rollDur = fp.length > 1 && rollM > 0.3 ? ROLL_TIME : 0;
+  return { fp, flightDur, rollM, rollDur, endTime: flightDur + rollDur };
+}
+function ballPosAt(sim, tb) {
+  tb = Math.max(0, tb || 0);
+  const tl = ballTimeline(sim);
+  const fp = tl.fp;
+  if (fp.length < 2) return null;
+  if (tb <= tl.flightDur) {
+    const x = tb / 0.01;
+    const i = Math.max(0, Math.min(fp.length - 2, Math.floor(x)));
+    const r = Math.min(1, x - i);
+    return {
+      x: fp[i].x + (fp[i + 1].x - fp[i].x) * r,
+      y: fp[i].y + (fp[i + 1].y - fp[i].y) * r,
+      z: fp[i].z + (fp[i + 1].z - fp[i].z) * r,
+      phase: 'fly'
+    };
+  }
+  const land = fp[fp.length - 1], prev = fp[Math.max(0, fp.length - 6)];
+  let dx = land.x - prev.x, dz = land.z - prev.z;
+  const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n;
+  const u = tl.rollDur > 0 ? Math.min(1, (tb - tl.flightDur) / tl.rollDur) : 1;
+  const sRoll = tl.rollM * (1 - (1 - u) * (1 - u));   // だんだん止まる
+  return { x: land.x + dx * sRoll, y: 0.021, z: land.z + dz * sRoll, phase: u < 1 ? 'roll' : 'stop' };
+}
+
+function restartShot() {
+  const { t0 } = simTimeRange(currentSim);
+  animT = t0 - HOLD_START;
+  shotClock = null;
+  swingDone = false;
+  updateBallAndTee(state.teeHeight);
+  ballMesh.scale.set(1, 1, 1);
+  if (followingNow) { setCameraView(document.getElementById('camera-select').value); followingNow = false; }
+}
+
+function setPlayLabel() {
+  document.getElementById('btn-play').textContent = isPlaying ? '一時停止' : '再生する';
+}
+document.getElementById('btn-play').addEventListener('click', () => {
+  isPlaying = !isPlaying;
+  setPlayLabel();
+});
+
+document.getElementById('btn-slow').addEventListener('click', (e) => {
+  slowMo = !slowMo;
+  e.target.classList.toggle('active', slowMo);
+});
+
+document.getElementById('btn-shot').addEventListener('click', () => {
+  isPlaying = true;
+  setPlayLabel();
+  restartShot();
+});
+document.getElementById('btn-follow').addEventListener('click', (e) => {
+  followBall = !followBall;
+  e.target.classList.toggle('active', followBall);
+  if (!followBall && followingNow) { setCameraView(document.getElementById('camera-select').value); followingNow = false; }
+});
+
+const scrubber = document.getElementById('time-scrubber');
+scrubber.addEventListener('input', (e) => {
+  isPlaying = false;
+  setPlayLabel();
+  if (!currentSim) return;
+  const { t0, t1 } = simTimeRange(currentSim);
+  animT = t0 + parseFloat(e.target.value) * (t1 - t0);
+  const impT = currentSim.impactFrame.t;
+  swingDone = false;
+  shotClock = animT > impT ? (animT - impT) : null;
+  if (shotClock === null) updateBallAndTee(state.teeHeight);
+});
+
+function resizeRenderer() {
+  const wrap = document.getElementById('viewport-wrap');
+  const w = wrap.clientWidth;
+  const h = wrap.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resizeRenderer);
+
+(function initEasyClub() {
+  const src = document.getElementById('club-preset');
+  const ec = document.getElementById('easy-club');
+  ec.innerHTML = src.innerHTML;
+  ec.value = state.clubKey;
+  ec.addEventListener('change', () => { src.value = ec.value; src.dispatchEvent(new Event('change')); });
+})();
+renderEasyTab();
+document.getElementById('btn-easy-reset').addEventListener('click', () => resetEasy(true));
+document.getElementById('btn-easy-opt').addEventListener('click', () => {
+  const btn = document.getElementById('btn-easy-opt');
+  btn.textContent = '探しています…'; btn.disabled = true;
+  setTimeout(() => { try { runEasyOptimize(); } finally { btn.textContent = 'おすすめを探す'; btn.disabled = false; } }, 30);
+});
+syncSlidersFromState();
+updateUI();
+resizeRenderer();
+setCameraView('free');
+animT = simTimeRange(currentSim).t0 - HOLD_START;
+
+let lastTime = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  // 時刻が戻ることがある（フレームの時刻が直前の計測より早い）ので 0〜0.05 s に収める
+  const dtSec = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
+  lastTime = Math.max(lastTime, now);
+
+  if (currentSim && currentSim.frames.length > 0) {
+    const { t0, t1 } = simTimeRange(currentSim);
+    const impT = currentSim.impactFrame.t;
+    const tl = ballTimeline(currentSim);
+    if (isPlaying) {
+      // スイングは実時間の 0.5 倍（スロー 0.12 倍）、ボールは実時間（スロー 0.3 倍）で進める
+      if (!swingDone) {
+        animT += dtSec * (slowMo ? 0.12 : 0.5);
+        if (animT > t1) { animT = t1; swingDone = true; }
+      }
+      if (animT >= impT) shotClock = (shotClock === null ? 0 : shotClock + dtSec * (slowMo ? 0.3 : 1.0));
+      if (swingDone && (shotClock === null || shotClock > tl.endTime + HOLD_AFTER_BALL)) restartShot();
+    }
+    const tShow = Math.min(t1, Math.max(t0, animT));
+    scrubber.value = ((tShow - t0) / (t1 - t0)).toFixed(3);
+    const frame = frameAtTime(currentSim, tShow);
+    updateGolferPose(frame);
+
+    let label = `t = ${frame.t.toFixed(3)} s (${phaseName(frame.t, currentSim)})`;
+    if (shotClock !== null) {
+      const bp = ballPosAt(currentSim, shotClock);
+      if (bp) {
+        ballMesh.position.set(bp.x, bp.y, bp.z);
+        // 遠くでも見えるよう、カメラから離れるほどボールを大きく描く
+        const dCam = camera.position.distanceTo(ballMesh.position);
+        const sc = Math.max(1, Math.min(6, dCam * 0.35));
+        ballMesh.scale.set(sc, sc, sc);
+        const yd = bp.x * 1.09361;
+        if (swingDone || shotClock > 0.25) {
+          label = bp.phase === 'fly' ? `ボール飛行中 ${shotClock.toFixed(1)} s / ${yd.toFixed(0)} y・高さ ${bp.y.toFixed(1)} m`
+                : (bp.phase === 'roll' ? `着地（キャリー ${currentSim.metrics.carry.toFixed(0)} y）→ ラン ${yd.toFixed(0)} y`
+                : `停止：トータル ${currentSim.metrics.total.toFixed(0)} y（キャリー ${currentSim.metrics.carry.toFixed(0)} y）`);
+        }
+        if (followBall && isPlaying && shotClock > 0.15) {
+          // ボールの斜め後ろ上から追いかける
+          const k = 1 - Math.exp(-dtSec * 6.0);
+          const s = state.handedness === 'Left' ? 1 : -1;
+          const want = new THREE.Vector3(bp.x - 7, Math.max(1.8, bp.y + 1.6), bp.z + 3 * s);
+          camera.position.lerp(want, k);
+          controls.target.lerp(new THREE.Vector3(bp.x + 2, bp.y, bp.z), k);
+          followingNow = true;
+        }
+      } else if (swingDone) {
+        label = currentSim.metrics.strikeType === 'whiff' ? '空振り：ボールはティーの上に残っています' : label;
+      }
+    }
+    document.getElementById('time-label').textContent = label;
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
