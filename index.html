@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f172a" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Swing Lab" />
-<title>Golf 3D Swing Lab v4.8.0 (Human-Range Physics & Inverse Swing Consultant)</title>
+<title>Golf 3D Swing Lab v4.8.1 (Human-Range Physics & Inverse Swing Consultant)</title>
 <style>
   :root {
     --bg-dark: #0f172a;
@@ -424,7 +424,7 @@
   <!-- 1. トップコントロールバー -->
   <header>
     <div class="header-group">
-      <span class="app-title">SWING LAB <span class="ver">v4.8.0</span></span>
+      <span class="app-title">SWING LAB <span class="ver">v4.8.1</span></span>
       <select id="preset-select" title="実験プリセット">
         <option value="baseline">基準ショット（支点固定・標準）</option>
         <option value="chaos">実験①-B：支点ズレ（カオス軌道）</option>
@@ -3375,7 +3375,7 @@ VA.measure = (F, ph, o) => {
     const tiltOf = (P) => Math.atan2((P.sh.x - P.hip.x) * f, P.hip.y - P.sh.y) * 180 / Math.PI;
     const tA = tiltOf(A), tT = tiltOf(T), tI = tiltOf(I);
     guess.posture = tA < 32.5 ? 'upright' : (tA < 37.5 ? 'normal' : 'flat');
-    add('アドレスの前傾（腰→肩の線）', `${tA.toFixed(0)}°`, '30〜40°', tA >= 28 && tA <= 42);
+    add('アドレスの前傾（腰→肩の線）', `${tA.toFixed(0)}°`, '30〜40°', tA >= 30 && tA <= 40, '1台のカメラが斜めだと、実際より小さく出ます。');
     const dT = tI - tA;
     const hipFwd = (I.hip.x - A.hip.x) * f * cm;
     const headUp = (A.head.y - I.head.y) * cm;
@@ -3569,7 +3569,7 @@ async function vaRun() {
     await vaLoad();
     v.pause();
     const D = v.duration;
-    const n1 = Math.min(240, Math.max(60, Math.round(D * 30)));
+    const n1 = Math.min(180, Math.max(60, Math.round(D * 30)));
     va.frames = [];
     for (let i = 0; i <= n1; i++) {
       va.frames.push(await vaDetectAt(v, (i / n1) * D));
