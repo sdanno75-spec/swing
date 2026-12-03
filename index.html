@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f172a" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Swing Lab" />
-<title>Golf 3D Swing Lab v6.0.0 (Human-Range Physics & Inverse Swing Consultant)</title>
+<title>Golf 3D Swing Lab v6.0.1 (Human-Range Physics & Inverse Swing Consultant)</title>
 <style>
   :root {
     --bg-dark: #0f172a;
@@ -664,7 +664,7 @@
   <!-- 1. トップコントロールバー -->
   <header>
     <div class="header-group">
-      <span class="app-title">SWING LAB <span class="ver">v6.0.0</span></span>
+      <span class="app-title">SWING LAB <span class="ver">v6.0.1</span></span>
       <select id="preset-select" class="research-only" title="実験プリセット">
         <option value="baseline">基準ショット（支点固定・標準）</option>
         <option value="chaos">実験①-B：支点ズレ（カオス軌道）</option>
@@ -5536,7 +5536,7 @@ function noteDrawPng(c) {
   gap(10); wrap('合格の目安', 16, true, '#1d4ed8'); wrap(c.check, 18, false, '#0f172a');
   gap(10); wrap('見つかったこと', 16, true, '#1d4ed8'); c.findings.forEach((x, i) => wrap((i + 1) + '. ' + x, 17, false, '#334155'));
   if (c.memo) { gap(10); wrap('メモ', 16, true, '#1d4ed8'); wrap(c.memo, 17, false, '#334155'); }
-  gap(8); wrap('Golf 3D Swing Lab v6.0.0', 13, false, '#94a3b8');
+  gap(8); wrap('Golf 3D Swing Lab ' + (document.querySelector('.ver') || {}).textContent, 13, false, '#94a3b8');
   const H = pad * 2 + lines.reduce((h, l) => h + (l.gap || l.sz * 1.5), 0);
   cv.width = W; cv.height = Math.ceil(H);
   const g = cv.getContext('2d');
@@ -5850,6 +5850,8 @@ stdRenderTab();
 ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
 vaInit();
 setUiMode(document.body.classList.contains('mode-research') ? 'research' : 'practice');
+// 開いた直後から「何が起きているか」（軌道の点検を含む）を出す
+pxAfterUpdate();
 </script>
 </body>
 </html>
