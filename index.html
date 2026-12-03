@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f172a" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Swing Lab" />
-<title>Golf 3D Swing Lab v6.0.2 (Human-Range Physics & Inverse Swing Consultant)</title>
+<title>Golf 3D Swing Lab v6.0.3 (Human-Range Physics & Inverse Swing Consultant)</title>
 <style>
   :root {
     --bg-dark: #0f172a;
@@ -544,7 +544,7 @@
   #px-video .vm-ctx { margin: 0 0 6px; }
   #px-video-stage { position: absolute; inset: 0; z-index: 8; background: #020617; display: none; flex-direction: column; padding: 8px 12px; }
   body.mode-practice.px-video-on #px-video-stage { display: flex; }
-  #px-video-stage .vm-stage { flex: 1; min-height: 0; height: auto; width: auto !important; max-width: 100%; margin: 0 auto 6px; }
+  #px-video-stage .vm-stage { flex: none; max-width: 100%; margin: 0 auto 6px; }   /* 大きさは pxFitVideo で決める */
   #px-video-stage .px-vhead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12.5px; color: var(--text-muted); }
   #px-video-stage .px-vhead .px-grow { flex: 1; }
   #px-video-stage .vm-ctrl { margin: 3px 0; }
@@ -657,6 +657,11 @@
     body { padding-bottom: var(--ctrl-h, 96px); }
     body.mode-practice #px-legend-btn, #px-legend-btn { bottom: 8px; right: 8px; }
     body.px-video-on #px-controls.timeline-bar { display: none; }
+    /* v6.0.3 動画を大きく見ている間は、3D の場所を画面いっぱいにして動画を大きく出す */
+    body.mode-practice.px-video-on #viewport-wrap { height: calc(100dvh - 46px - env(safe-area-inset-top)); min-height: 440px; }
+    #px-video-stage { padding: 6px 8px; }
+    #px-video-stage .px-vhead { font-size: 11.5px; line-height: 1.45; }
+    #px-video-stage .vm-ctrl { flex-wrap: wrap; gap: 5px; }
     body.px-video-on { padding-bottom: 0; }
   }
   body.mode-practice #px-controls > span:first-of-type { display: none; }
@@ -673,7 +678,7 @@
   <!-- 1. トップコントロールバー -->
   <header>
     <div class="header-group">
-      <span class="app-title">SWING LAB <span class="ver">v6.0.2</span></span>
+      <span class="app-title">SWING LAB <span class="ver">v6.0.3</span></span>
       <select id="preset-select" class="research-only" title="実験プリセット">
         <option value="baseline">基準ショット（支点固定・標準）</option>
         <option value="chaos">実験①-B：支点ズレ（カオス軌道）</option>
@@ -4401,7 +4406,8 @@ function vaResize() {
   if (!v.videoWidth) return;
   const ar = v.videoWidth / v.videoHeight;
   stage.style.aspectRatio = String(ar);
-  stage.style.width = `min(100%, calc(${window.innerWidth <= 820 ? 62 : 56}dvh * ${ar.toFixed(4)}))`;
+  if (stage.closest('#px-video-stage') && typeof pxFitVideo === 'function') pxFitVideo(ar);
+  else { stage.style.height = ''; stage.style.width = `min(100%, calc(${window.innerWidth <= 820 ? 62 : 56}dvh * ${ar.toFixed(4)}))`; }
   const c = $va('vm-canvas');
   if (c.width !== v.videoWidth || c.height !== v.videoHeight) {   // 動画が変わったときだけ、大きさを合わせて拡大を戻す
     c.width = v.videoWidth; c.height = v.videoHeight;
@@ -5132,8 +5138,27 @@ const PX_VA_PARTS = (() => {
 })();
 function pxShowVideo(on) {
   document.body.classList.toggle('px-video-on', !!on);
-  if (on) vaResize(); else resizeRenderer();
+  if (on) {
+    const v = document.getElementById('vm-video'); if (v.videoWidth) vaResize(); else pxFitVideo(16 / 9);
+    if (window.innerWidth <= 820) window.scrollTo({ top: 0, behavior: 'smooth' });   // スマホ：下のボタンを押したら、動画のある一番上へ
+  }
+  else resizeRenderer();
 }
+// 練習モードの大きな動画：空いている高さと幅に、縦横の比をくずさずに入るいちばん大きな大きさにする
+function pxFitVideo(ar) {
+  const box = document.getElementById('px-video-stage'), stage = document.getElementById('vm-stage');
+  if (!box.contains(stage) || !(ar > 0)) return;
+  const cs = getComputedStyle(box);
+  let other = 0;
+  for (const el of box.children) if (el !== stage) { const m = getComputedStyle(el); other += el.offsetHeight + parseFloat(m.marginTop) + parseFloat(m.marginBottom); }
+  const availH = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - other - 6;
+  const availW = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const h = Math.max(120, Math.min(availH, availW / ar));
+  stage.style.aspectRatio = String(ar);
+  stage.style.height = Math.floor(h) + 'px';
+  stage.style.width = Math.floor(h * ar) + 'px';
+}
+window.addEventListener('resize', () => { if (document.body.classList.contains('px-video-on')) { const v = document.getElementById('vm-video'); pxFitVideo(v.videoWidth ? v.videoWidth / v.videoHeight : 16 / 9); } });
 document.getElementById('px-video-show').addEventListener('click', () => pxShowVideo(!document.body.classList.contains('px-video-on')));
 document.getElementById('px-video-back').addEventListener('click', () => pxShowVideo(false));
 document.getElementById('vm-video').addEventListener('loadedmetadata', () => { if (pxIsPractice()) pxShowVideo(true); });
@@ -5151,6 +5176,7 @@ PX_MOUNTS.push((mode) => {
   } else {
     [...PX_VA_PARTS.side, ...PX_VA_PARTS.stage].forEach(pxRestore);
     pxShowVideo(false);
+    const st = document.getElementById('vm-stage'); st.style.height = ''; vaResize();   // 研究モードの窓の大きさに戻す
   }
   pxRenderHistory();
 });
