@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f172a" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Swing Lab" />
-<title>Golf 3D Swing Lab v6.1.0 (Human-Range Physics & Inverse Swing Consultant)</title>
+<title>Golf 3D Swing Lab v6.2.0 (Human-Range Physics & Inverse Swing Consultant)</title>
 <style>
   :root {
     --bg-dark: #0f172a;
@@ -654,6 +654,9 @@
   #px-more { margin-top: 10px; }
   #px-more summary { cursor: pointer; color: var(--accent); font-size: 12.5px; }
   .px-ctrl-btns { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+  /* v6.2.0 3D から動画に戻る（動画を読み込んだあと、練習モードだけ） */
+  #px-to-video { display: none; flex-shrink: 0; border-color: var(--warning); color: #fbbf24; }
+  body.mode-practice.px-has-video #px-to-video { display: inline-flex; }
   /* v6.0.2 スマホ：打つ・再生などの帯は 3D に重ねず、画面のいちばん下に常駐させる */
   @media (max-width: 820px) {
     #px-controls.timeline-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; border-radius: 0; border-width: 1px 0 0;
@@ -682,7 +685,7 @@
   <!-- 1. トップコントロールバー -->
   <header>
     <div class="header-group">
-      <span class="app-title">SWING LAB <span class="ver">v6.1.0</span></span>
+      <span class="app-title">SWING LAB <span class="ver">v6.2.0</span></span>
       <select id="preset-select" class="research-only" title="実験プリセット">
         <option value="baseline">基準ショット（支点固定・標準）</option>
         <option value="chaos">実験①-B：支点ズレ（カオス軌道）</option>
@@ -747,6 +750,7 @@
     </button>
     <div class="timeline-bar" id="px-controls">
       <span style="font-size:11px; color:var(--text-muted);">スイング時間軸</span>
+      <button type="button" id="px-to-video" class="practice-only" title="読み込んだ動画の画面に戻る">動画に戻る</button>
       <input type="range" id="time-scrubber" min="0" max="1" step="0.002" value="0.5" />
       <span id="time-label" class="time-label">t = 0.000 s (トップ)</span>
     </div>
@@ -5219,7 +5223,8 @@ function pxFitVideo(ar) {
 window.addEventListener('resize', () => { if (document.body.classList.contains('px-video-on')) { const v = document.getElementById('vm-video'); pxFitVideo(v.videoWidth ? v.videoWidth / v.videoHeight : 16 / 9); } });
 document.getElementById('px-video-show').addEventListener('click', () => pxShowVideo(!document.body.classList.contains('px-video-on')));
 document.getElementById('px-video-back').addEventListener('click', () => pxShowVideo(false));
-document.getElementById('vm-video').addEventListener('loadedmetadata', () => { if (pxIsPractice()) pxShowVideo(true); });
+document.getElementById('vm-video').addEventListener('loadedmetadata', () => { document.body.classList.add('px-has-video'); if (pxIsPractice()) pxShowVideo(true); });
+document.getElementById('px-to-video').addEventListener('click', () => pxShowVideo(true));
 document.getElementById('vm-ball').addEventListener('click', () => { if (pxIsPractice()) pxShowVideo(true); });
 function pxVideoCtx() {
   document.getElementById('vm-ctx').textContent = '番手：' + vaClubName() + '／' + (state.handedness === 'Left' ? '左打ち' : '右打ち') + '／身長 ' + state.height.toFixed(1) + ' cm（シミュレーターの今の設定を使います）';
