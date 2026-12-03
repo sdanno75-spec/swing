@@ -2,11 +2,11 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0f172a" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Swing Lab" />
-<title>Golf 3D Swing Lab v5.1.0 (Human-Range Physics & Inverse Swing Consultant)</title>
+<title>Golf 3D Swing Lab v6.0.0 (Human-Range Physics & Inverse Swing Consultant)</title>
 <style>
   :root {
     --bg-dark: #0f172a;
@@ -386,6 +386,29 @@
   .vm-sub { color: var(--text-muted); font-size: 12px; }
   .vm-stage { position: relative; margin: 6px auto; width: min(100%, calc(56dvh * 1.7778)); aspect-ratio: 16 / 9; max-width: 100%; background: #000; border-radius: 6px; overflow: hidden; }
   .vm-stage video, .vm-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+  /* 枠の中だけ拡大する（ページは拡大しない） */
+  .vm-stage { touch-action: none; }
+  .vm-taps { width: 100%; }
+  .vm-set-sel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; font-size: 12px; }
+  .vm-set-sel label { display: flex; gap: 4px; align-items: center; min-width: 0; max-width: 100%; }
+  .vm-set-sel select, .vm-set-sel input[type=text] { min-width: 0; max-width: min(100%, calc(100vw - 110px)); }
+  .vm-fold > summary { cursor: pointer; list-style: none; }
+  .vm-fold > summary::-webkit-details-marker { display: none; }
+  .vm-fold > summary::before { content: '▸ '; color: var(--text-muted); }
+  .vm-fold[open] > summary::before { content: '▾ '; }
+  .vm-set-from { font-size: 10.5px; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; margin-left: 4px; color: var(--text-muted); white-space: nowrap; }
+  .vm-set-spread { color: var(--warning); font-size: 11.5px; }
+  .vm-taps-h { font-weight: 700; font-size: 12.5px; margin-bottom: 4px; }
+  .vm-taps-btns { display: flex; flex-wrap: wrap; gap: 5px; }
+  .vm-taps-btns button.done { border-color: var(--success, #22c55e); color: #4ade80; }
+  .vm-taps-btns button.on { outline: 2px solid var(--warning); }
+  .vm-zoom { position: absolute; inset: 0; transform-origin: 0 0; }
+  .vm-stage.zoomed { outline: 2px solid var(--accent, #38bdf8); outline-offset: -2px; }
+  .zoom-loupe { position: fixed; z-index: 200; width: 120px; height: 120px; border-radius: 50%; pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+  .zoom-loupe[hidden] { display: none; }
+  body { touch-action: manipulation; }
+  #three-canvas { touch-action: none; }
+  @media (max-width: 820px) { input, select, textarea { font-size: 16px; } }
   .vm-stage.picking canvas { cursor: crosshair; outline: 2px solid var(--warning); outline-offset: -2px; }
   .vm-phase { position: absolute; left: 8px; top: 8px; background: rgba(15, 23, 42, 0.8); color: var(--warning); font-weight: 700; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
   .vm-phase:empty { display: none; }
@@ -558,6 +581,53 @@
       background: rgba(30, 41, 59, 0.97); border-bottom: 1px solid var(--border); padding: 6px 10px; font-size: 12px; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
     #px-mini b { font-size: 13px; }
   }
+  /* 軌道の点検 */
+  .px-trj { margin: 10px 0 6px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .px-trj-h { font-weight: 700; font-size: 13px; margin-bottom: 4px; display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+  .px-trj-row { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--border); font-size: 12.5px; }
+  .px-trj-row:first-of-type { border-top: 0; }
+  .px-trj-row .px-trj-v { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .px-trj-row .px-trj-sub { grid-column: 1 / -1; color: var(--text-muted); font-size: 11.5px; line-height: 1.5; }
+  .px-trj-b { font-size: 11px; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+  .px-trj-b.good { background: rgba(34,197,94,0.18); color: #4ade80; }
+  .px-trj-b.warn { background: rgba(250,204,21,0.16); color: #facc15; }
+  .px-trj-b.fix { background: rgba(239,68,68,0.18); color: #f87171; }
+  .px-trj-zoom { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .px-trj-zoom figure { margin: 0; }
+  .px-trj-zoom canvas { width: 100%; height: auto; background: #0b1220; border-radius: 6px; display: block; }
+  .px-trj-zoom figcaption { font-size: 11px; color: var(--text-muted); text-align: center; }
+  /* 練習ノート */
+  .px-notes-h { font-weight: 700; font-size: 13px; margin: 12px 0 4px; }
+  .px-notes-msg { font-size: 12px; color: var(--warning); min-height: 1em; }
+  .px-note { border: 1px solid var(--border); border-radius: 8px; margin: 6px 0; }
+  .px-note > summary { cursor: pointer; padding: 7px 9px; font-size: 12.5px; list-style: none; }
+  .px-note > summary::-webkit-details-marker { display: none; }
+  .px-note .px-note-b { padding: 0 10px 9px; font-size: 12.5px; line-height: 1.6; }
+  .px-note .px-note-k { color: var(--text-muted); font-size: 11.5px; margin-top: 6px; }
+  .px-note label { display: flex; gap: 6px; align-items: flex-start; }
+  .px-note input[type=text] { width: 100%; box-sizing: border-box; }
+  /* 基準表 */
+  .std-lead { font-size: 12.5px; line-height: 1.7; color: var(--text-muted); margin: 4px 0 8px; }
+  .std-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .std-msg { font-size: 12px; min-height: 1em; color: var(--warning); }
+  .std-wrap { flex-shrink: 0; }
+  #tab-std > * { flex-shrink: 0; }
+  .std-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .std-table thead { display: none; }
+  .std-table tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 7px 2px; border-bottom: 1px solid var(--border); }
+  .std-table td { padding: 0; text-align: left; vertical-align: top; }
+  .std-table td:nth-child(1) { grid-column: 1 / -1; font-weight: 600; }
+  .std-table td:nth-child(2)::before { content: '良い '; color: var(--success, #4ade80); font-size: 11px; }
+  .std-table td:nth-child(3)::before { content: '注意 '; color: var(--warning); font-size: 11px; }
+  .std-table td:nth-child(4) { grid-column: 1 / -1; font-size: 11px; }
+  .std-table td:nth-child(4)::before { content: '確かさ '; color: var(--text-muted); }
+  .std-table td:nth-child(5) { grid-column: 1 / -1; }
+  .std-weak { display: inline; margin-left: 6px; }
+  .std-table input { width: 4.2em; font-size: 12px; padding: 2px 3px; background: var(--bg-dark, #0f172a); color: inherit; border: 1px solid var(--border); border-radius: 4px; }
+  .std-table .std-src { color: var(--text-muted); font-size: 11px; word-break: break-all; }
+  .std-weak { color: var(--warning); font-size: 11px; }
+  .std-sec { font-weight: 700; margin: 12px 0 4px; font-size: 13px; }
+  .std-log { font-size: 12px; padding-left: 20px; color: var(--text-muted); }
   /* 練習の流れ（右の列） */
   body.mode-practice aside .tab-content { display: none !important; }
   #px-flow { flex: 1; overflow-y: auto; }
@@ -594,7 +664,7 @@
   <!-- 1. トップコントロールバー -->
   <header>
     <div class="header-group">
-      <span class="app-title">SWING LAB <span class="ver">v5.1.0</span></span>
+      <span class="app-title">SWING LAB <span class="ver">v6.0.0</span></span>
       <select id="preset-select" class="research-only" title="実験プリセット">
         <option value="baseline">基準ショット（支点固定・標準）</option>
         <option value="chaos">実験①-B：支点ズレ（カオス軌道）</option>
@@ -648,10 +718,11 @@
         <div><span class="legend-dot" style="background:#38bdf8;"></span>現在ヘッド軌道 & 弾道（実線） / <span class="legend-dot" style="background:#94a3b8;"></span>基準ゴースト（破線）</div>
         <div><span class="legend-dot" style="background:#22c55e;"></span>インパクトゾーン（立体チューブ） / <span class="legend-dot" style="background:#a855f7;"></span>肘関節 / <span class="legend-dot" style="background:#ef4444;"></span>グリップ力 F</div>
         <div><span class="legend-dot" style="background:#e2e8f0;"></span>人体（両腕・肩・骨盤・脚）は人間の可動域の範囲で動きます</div>
+        <div><span class="legend-dot" style="background:#facc15;"></span>基準の軌道（かんたん設定がすべて標準のとき） / <span class="legend-dot" style="background:#ef4444;"></span>「直す」の所</div>
       </div>
     </div>
     <div id="px-video-stage" class="practice-only" aria-label="動画">
-      <div class="px-vhead"><span>動画（ボールの位置を指定するときは、[ボールの位置をタップ] を押してから動画のボールをタップ）</span><span class="px-grow"></span><button id="px-video-back" type="button">3D に戻る</button></div>
+      <div class="px-vhead"><span id="px-vhint">動画（ボールやヘッドの位置は、ボタンを押してから動画の上に指を置き、拡大鏡の十字を合わせて離します。2本指で広げると拡大できます）</span><span class="px-grow"></span><button id="px-video-back" type="button">3D に戻る</button></div>
     </div>
     <button id="px-legend-btn" class="px-icon-btn practice-only" type="button" aria-label="線の見方" title="線の見方">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><line x1="2" y1="4" x2="14" y2="4"/><line x1="2" y1="8" x2="14" y2="8" stroke-dasharray="2 2"/><line x1="2" y1="12" x2="14" y2="12"/></svg>
@@ -716,6 +787,18 @@
       <button class="px-step-h" type="button"><span class="px-num">5</span><span class="px-ttl">記録</span><span class="px-sum"></span></button>
       <div class="px-step-b">
         <div id="px-history"></div>
+        <div class="px-notes-h">練習ノート（練習場に持っていくカード）</div>
+        <div class="px-row">
+          <button type="button" class="primary" id="px-make-card">今の結果を練習カードにする</button>
+        </div>
+        <div id="px-notes-msg" class="px-notes-msg" aria-live="polite"></div>
+        <div id="px-notes"></div>
+        <div class="px-row">
+          <button type="button" id="px-notes-export">ファイルに書き出す</button>
+          <button type="button" id="px-notes-import-btn">ファイルを読み込む</button>
+          <input type="file" id="px-notes-import" accept=".json,application/json" hidden />
+        </div>
+        <p class="px-muted" style="font-size:11.5px">カードはこの端末のブラウザの中に保存します。iPhone は、しばらく開かないと保存が消えることがあるので、「画像で保存」で写真に入れておくか、ときどき「ファイルに書き出す」をしてください。ホーム画面に追加して開くと消えにくくなります。</p>
       </div>
     </section>
     </div>
@@ -726,6 +809,7 @@
       <button class="tab-btn" data-tab="tab-club">クラブ・体格</button>
       <button class="tab-btn" data-tab="tab-chaos">カオス</button>
       <button class="tab-btn consult-tab" data-tab="tab-consult">逆算コンサル</button>
+      <button class="tab-btn" data-tab="tab-std">基準表</button>
     </div>
 
     <!-- タブ1: 関節・支点・肘・フェース角 -->
@@ -1044,6 +1128,24 @@
     </div>
 
     <!-- タブ5: 逆算＆スイング・コンサルティング（NEW!） -->
+    <div id="tab-std" class="tab-content">
+      <div class="std-head">
+        <p class="std-lead">診断の「良い・注意・直す」は、この表の値で決めます。値はプロ・トップアマの公開データです。長さ（cm）の項目は、身長に合わせて割り戻して使います。</p>
+        <div class="std-btns">
+          <button id="std-export" type="button">ファイルに書き出す</button>
+          <button id="std-import-btn" type="button">ファイルを読み込む</button>
+          <input type="file" id="std-import" accept=".json,application/json" hidden />
+          <button id="std-reset" type="button">はじめの値に戻す</button>
+        </div>
+        <div id="std-msg" class="std-msg" aria-live="polite"></div>
+      </div>
+      <div class="std-wrap"><table id="std-table" class="std-table">
+        <thead><tr><th>項目</th><th>良い</th><th>注意</th><th>確かさ</th><th>出典・メモ</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div class="std-sec">変更の記録</div>
+      <ol id="std-log" class="std-log"></ol>
+    </div>
     <div id="tab-consult" class="tab-content">
       <div class="param-card" style="border-color: rgba(192, 132, 252, 0.5);">
         <div class="param-header">
@@ -1187,6 +1289,255 @@
       </div>
     </div>
   </footer>
+
+  <script>
+// ---- STD-PURE-BEGIN（基準表：プロ・トップアマの公開データ。画面に関係しない計算）
+// kind: 'angle'（角度）・'ratio'（比率）・'time'（時間）はそのまま、'length'（長さ）は 身長 ÷ refH 倍して使う
+// good の範囲なら「良い」、warn の範囲なら「注意」、外なら「直す」。sure は出典の確かさ（強・中・弱）
+const STD_SRC = {
+  tm: 'TrackMan Tour Averages https://www.trackman.com/blog/golf/introducing-updated-tour-averages',
+  tm19: 'TrackMan 2019 PGA / LPGA（GOLF.com）https://www.golf.com/instruction/2019/04/23/pga-tour-lpga-players-trackman-stats',
+  gd: 'Golf Digest（TrackMan 平均の紹介）https://www.golfdigest.com/story/hot-list-2025--highest-launching-irons-for-average-players',
+  lp: 'GolfWRX（最下点）https://golfwrx.com/326978/low-point-can-trackmans-newest-parameter-indicate-golfer-skill-level/',
+  rot: 'Myers 2008 ほか https://pmc.ncbi.nlm.nih.gov/articles/PMC4675201',
+  ee: '3D 計測の小さな研究（13人）https://koreascience.kr/article/JAKO201011833570744.pdf',
+  lag: 'TopSpeed Golf（コーチの測定、約50人）https://topspeedgolf.com/?p=58837',
+  head: '頭の動きの研究（上級者ほど小さい）https://ojs.ub.uni-konstanz.de/cpa/article/view/1991/1859',
+  tempo: 'John Novosel『Tour Tempo』2004',
+  app: 'このアプリの既定値（数値の出典なし）',
+  phys: '物理の考え方（このアプリのモデル）'
+};
+const STD_DEFAULT = [
+  { key: 'aoa_iron', label: '入射角（アイアン）', kind: 'angle', good: [-5, -2], warn: [-7, 0], unit: '°', club: 'iron', source: STD_SRC.tm, date: '2026-12-03', sure: '強', note: 'PGA 9番 −4.7°、LPGA PW −2.8°。マイナスが上から打ち込む' },
+  { key: 'aoa_wood', label: '入射角（FW・UT）', kind: 'angle', good: [-3, 0], warn: [-5, 2], unit: '°', club: 'wood', source: STD_SRC.app, date: '2026-12-03', sure: '弱', note: 'ドライバーとアイアンの間をとった目安' },
+  { key: 'aoa_driver', label: '入射角（ドライバー）', kind: 'angle', good: [-1, 3], warn: [-3, 5], unit: '°', club: 'driver', source: STD_SRC.tm19, date: '2026-12-03', sure: '強', note: 'PGA −1.3°、LPGA +3.0°（2019）' },
+  { key: 'launch_iron', label: '打ち出し角（7番）', kind: 'angle', good: [16, 20], warn: [14, 22], unit: '°', club: 'iron', source: STD_SRC.gd, date: '2026-12-03', sure: '中', note: 'LPGA 約 19°、PGA 約 16°。7番の目安' },
+  { key: 'lowpoint_iron', label: '最下点（アイアン、ボールより先）', kind: 'length', refH: 175, good: [7.5, 12.5], warn: [3, 16], unit: 'cm', club: 'iron', source: STD_SRC.lp, date: '2026-12-03', sure: '弱', note: 'ツアーの 7番は 3〜5 インチ先（少人数の測定）' },
+  { key: 'lowpoint_wood', label: '最下点（FW・UT、ボールより先）', kind: 'length', refH: 175, good: [0, 8], warn: [-4, 12], unit: 'cm', club: 'wood', source: STD_SRC.app, date: '2026-12-03', sure: '弱', note: 'ドライバーとアイアンの間をとった目安' },
+  { key: 'lowpoint_driver', label: '最下点（ドライバー、+ がボールより先）', kind: 'length', refH: 175, good: [-15, 0], warn: [-25, 5], unit: 'cm', club: 'driver', source: STD_SRC.phys, date: '2026-12-03', sure: '弱', note: '入射角 −1〜+3° から考えた目安。ティーアップなのでボールの手前が最下点' },
+  { key: 'thorax_top', label: '肩（胸）の回る量（トップ）', kind: 'angle', good: [85, 100], warn: [75, 110], unit: '°', source: STD_SRC.rot, date: '2026-12-03', sure: '中', note: '上体 約 90〜100°' },
+  { key: 'pelvis_top', label: '腰の回る量（トップ）', kind: 'angle', good: [40, 50], warn: [30, 60], unit: '°', source: STD_SRC.rot, date: '2026-12-03', sure: '中', note: '肩のおよそ半分' },
+  { key: 'xfactor', label: '捻転差（トップ）', kind: 'angle', good: [40, 50], warn: [30, 60], unit: '°', source: STD_SRC.rot, date: '2026-12-03', sure: '中', note: '熟練者 47.7°' },
+  { key: 'early_ext', label: '腰の前への出（インパクト）', kind: 'length', refH: 175, good: [-3, 3], warn: [-6, 6], unit: 'cm', source: STD_SRC.ee, date: '2026-12-03', sure: '弱', note: '3D 計測ではインパクトで約 1.7 cm（13人）。+ がボール側' },
+  { key: 'lag', label: 'ため（リード腕が地面と平行のときの腕とシャフトの角度）', kind: 'angle', good: [40, 95], warn: [25, 110], unit: '°', source: STD_SRC.lag, date: '2026-12-03', sure: '弱', note: '0° が腕とシャフトが一直線（ほどけきった形）。コーチの測定 40〜65°、約 90° という資料もある' },
+  { key: 'lag_keep', label: 'ためが残っている割合（手元が腰の高さを過ぎたあたり ÷ リード腕が地面と平行のとき）', kind: 'ratio', good: [0.8, 1.3], warn: [0.6, 1.3], unit: '', source: STD_SRC.phys, date: '2026-12-03', sure: '弱', note: '1 に近いほど、ダウンの後半までためが残っている。小さいほど早くほどけている（キャスティング）' },
+  { key: 'speed_peak', label: 'ヘッドが一番速くなる時刻（インパクトとの差）', kind: 'time', good: [-5, 10], warn: [-15, 20], unit: 'ms', source: STD_SRC.phys, date: '2026-12-03', sure: '中', note: 'マイナスはインパクトより前に一番速くなっている＝早くほどけている' },
+  { key: 'hub_move', label: '支点（胸の中心）のずれ（トップ → インパクト）', kind: 'length', refH: 155, good: [-4, 4], warn: [-7, 7], unit: 'cm', source: STD_SRC.head, date: '2026-12-03', sure: '弱', note: '上級者ほど小さい。cm の値はこのアプリの既定値。後ろへの動き・上下・前後のうち一番大きいもの（目標側へは体重移動なので数えない）' },
+  { key: 'head_move', label: '頭の動き', kind: 'length', refH: 155, good: [0, 5], warn: [0, 10], unit: 'cm', source: STD_SRC.app, date: '2026-12-03', sure: '弱', note: 'cm の出典は見つからず' },
+  { key: 'tempo', label: 'テンポ（バック : ダウン）', kind: 'ratio', good: [2.7, 3.3], warn: [2.3, 4.0], unit: ': 1', source: STD_SRC.tempo, date: '2026-12-03', sure: '中', note: 'ツアー選手はおよそ 3 : 1' },
+  { key: 'plane_dev', label: 'スイング面からのずれ（ダウン後半）', kind: 'length', refH: 155, good: [-5, 5], warn: [-10, 10], unit: 'cm', source: STD_SRC.app, date: '2026-12-03', sure: '弱', note: '+ が面より上' },
+  { key: 'path_bend', label: 'インパクト前後の軌道のゆがみ', kind: 'length', refH: 155, good: [0, 1], warn: [0, 2.5], unit: 'cm', source: STD_SRC.app, date: '2026-12-03', sure: '弱', note: 'ボールの前後 30 cm のヘッドの通り道（上から見た形）が、なめらかな弧からどれだけ外れたか' },
+  { key: 'smooth', label: '振り子のなめらかさ（ダウン中に速さが落ちた量）', kind: 'ratio', good: [0, 0.3], warn: [0, 1.0], unit: 'm/s', source: STD_SRC.phys, date: '2026-12-03', sure: '中', note: '0 が理想。速さが途中で落ちるのは、力のつながりが切れているしるし' }
+];
+const STD_CLUB = (club) => club === 'driver' ? 'driver' : (/^(\d+w|\d+u)$/.test(club || '') ? 'wood' : 'iron');
+// key がそのまま表にあればそれ。なければ番手の種類で key_driver / key_wood / key_iron（wood がなければ iron）
+function stdGet(key, club, table) {
+  const T = table || STD_DEFAULT;
+  const hit = T.find(x => x.key === key);
+  if (hit) return hit;
+  const k = STD_CLUB(club);
+  return T.find(x => x.key === key + '_' + k) || T.find(x => x.key === key + '_iron') || null;
+}
+function stdRange(item, heightCm) {
+  const f = item.kind === 'length' ? heightCm / (item.refH || 175) : 1;
+  return { good: item.good.map(v => v * f), warn: item.warn.map(v => v * f) };
+}
+function stdJudge(item, val, heightCm) {
+  if (!item || !Number.isFinite(val)) return null;
+  const r = stdRange(item, heightCm);
+  const inR = (a) => val >= a[0] - 1e-9 && val <= a[1] + 1e-9;
+  return inR(r.good) ? 'good' : (inR(r.warn) ? 'warn' : 'fix');
+}
+// changes = { key: { good?, warn?, note?, source?, sure? } } を元の表に重ねた、新しい表を返す
+function stdMerge(base, changes) {
+  return base.map(it => changes && changes[it.key] ? Object.assign({}, it, changes[it.key]) : Object.assign({}, it));
+}
+// 1つの値を変える。st = { changes, log }。新しい st を返す（元は変えない）
+function stdApplyChange(st, key, patch, date, why) {
+  const cur = stdMerge(STD_DEFAULT, st.changes).find(x => x.key === key);
+  if (!cur) return st;
+  const from = {}, to = {};
+  for (const k of Object.keys(patch)) { from[k] = cur[k]; to[k] = patch[k]; }
+  const changes = Object.assign({}, st.changes, { [key]: Object.assign({}, st.changes[key] || {}, patch) });
+  const log = st.log.concat([{ date, key, from, to, why: why || '' }]);
+  return { changes, log };
+}
+// 「良い」の範囲を短い文言にする（例：5 cm 以内、±2.7 cm、2.7〜3.3 : 1）
+function stdGuideText(item, heightCm) {
+  const g = stdRange(item, heightCm).good;
+  const f = (v) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
+  const u = item.unit === '°' ? '°' : ' ' + item.unit;
+  if (g[0] === 0) return f(g[1]) + u + ' 以内';
+  if (Math.abs(g[0] + g[1]) < 1e-9) return '±' + f(g[1]) + u;
+  return f(g[0]) + '〜' + f(g[1]) + u;
+}
+// ---- STD-PURE-END
+// ---- TRJ-PURE-BEGIN（ヘッドの軌道の分析：画面に関係しない計算）
+// sim = { frames, impactFrame, metrics }。ctx = { club, heightCm, ballX, table }
+// frames の座標：x が目標方向、y が上、z が奥行き（m）。th・ph は腕とクラブの角度（rad）
+function trjAnalyze(sim, ctx) {
+  const TB = ctx.table || STD_DEFAULT, H = ctx.heightCm || 155, BX = ctx.ballX || 0;
+  const down = sim.frames.filter(f => f.phase === 'down');
+  const addr = sim.frames.find(f => f.phase === 'back') || sim.frames[0];
+  const imp = sim.impactFrame || down[Math.floor(down.length * 0.6)];
+  const near = (t) => down.reduce((a, f) => Math.abs(f.t - t) < Math.abs(a.t - t) ? f : a, down[0]);
+  const cm = (v) => Math.round(v * 1000) / 10;               // m → cm（0.1 cm まで）
+  const items = [];
+  const put = (key, club, val, extra) => {
+    const it = stdGet(key, club, TB);
+    const status = extra && extra.status ? extra.status : stdJudge(it, val, H);
+    items.push(Object.assign({ key: extra && extra.as ? extra.as : key, label: it.label, val, unit: it.unit, status, guide: stdGuideText(it, H), source: it.source, sure: it.sure, note: '' }, extra || {}));
+  };
+  // 1. スイング面からのずれ：アドレスのシャフトと飛球線でできる面からの距離（ダウンの後半）
+  const s0 = { x: addr.headPos.x - addr.wristPos.x, y: addr.headPos.y - addr.wristPos.y, z: addr.headPos.z - addr.wristPos.z };
+  let n = { x: 0, y: -s0.z, z: s0.y };
+  const nl = Math.hypot(n.x, n.y, n.z) || 1;
+  n = { x: n.x / nl, y: n.y / nl, z: n.z / nl };
+  if (n.y < 0) n = { x: -n.x, y: -n.y, z: -n.z };            // + が面より上
+  const armPar = down.find(f => f.th >= -Math.PI / 2) || down[0];
+  let dev = 0;
+  for (const f of down) {
+    if (f.t < armPar.t || f.t > imp.t) continue;
+    const d = (f.headPos.x - addr.headPos.x) * n.x + (f.headPos.y - addr.headPos.y) * n.y + (f.headPos.z - addr.headPos.z) * n.z;
+    if (Math.abs(d) > Math.abs(dev)) dev = d;
+  }
+  put('plane_dev', null, cm(dev), { note: 'リード腕が地面と平行になってからインパクトまで' });
+  // 2. インパクト前後の軌道のゆがみ：ボールの前後 30 cm（上から見た形）と、始め・ボール・終わりを通る弧との差
+  const zone = down.filter(f => Math.abs(f.headPos.x - BX) <= 0.3 && f.t <= imp.t + 0.08 && f.t >= imp.t - 0.08);
+  let bend = 0;
+  if (zone.length >= 3) {
+    const P = zone.map(f => ({ x: f.headPos.x, z: f.headPos.z }));
+    const a = P[0], c = P[P.length - 1];
+    const b = P.reduce((m, p) => Math.abs(p.x - BX) < Math.abs(m.x - BX) ? p : m, P[0]);
+    const D = 2 * (a.x * (b.z - c.z) + b.x * (c.z - a.z) + c.x * (a.z - b.z));
+    if (Math.abs(D) < 1e-9) {
+      const L = Math.hypot(c.x - a.x, c.z - a.z) || 1;
+      for (const p of P) bend = Math.max(bend, Math.abs((c.x - a.x) * (a.z - p.z) - (a.x - p.x) * (c.z - a.z)) / L);
+    } else {
+      const sq = (p) => p.x * p.x + p.z * p.z;
+      const ux = (sq(a) * (b.z - c.z) + sq(b) * (c.z - a.z) + sq(c) * (a.z - b.z)) / D;
+      const uz = (sq(a) * (c.x - b.x) + sq(b) * (a.x - c.x) + sq(c) * (b.x - a.x)) / D;
+      const R = Math.hypot(a.x - ux, a.z - uz);
+      for (const p of P) bend = Math.max(bend, Math.abs(Math.hypot(p.x - ux, p.z - uz) - R));
+    }
+  }
+  const cp = sim.metrics && Number.isFinite(sim.metrics.clubPath) ? sim.metrics.clubPath : null;
+  put('path_bend', null, cm(bend), { as: 'impact_path', note: cp === null ? '' : '軌道の向き ' + (cp >= 0 ? 'インサイドアウト ' : 'アウトサイドイン ') + Math.abs(cp).toFixed(1) + '°' });
+  // 3. 最下点（番手で基準が変わる）
+  put('lowpoint', ctx.club, Math.round(sim.metrics.lowPoint * 10) / 10, { as: 'lowpoint', note: '+ がボールより先' });
+  // 4. アーリーリリース：リード腕が地面と平行のときのため（腕とシャフトの角度）と、ヘッドが一番速い時刻
+  const lag = Math.abs(armPar.th - armPar.ph) / Math.PI * 180;
+  // 手元が腰の高さを過ぎたあたり（腕が真下から 30° の所）で、ためがどれだけ残っているか
+  const late = down.find(f => f.th >= -Math.PI / 6 && f.t <= imp.t) || imp;
+  const lagLate = Math.abs(late.th - late.ph) / Math.PI * 180;
+  const keep = lag > 1 ? Math.round(lagLate / lag * 100) / 100 : 1;
+  let pk = down[0];
+  for (const f of down) if (f.t <= imp.t + 0.03 && f.speed > pk.speed) pk = f;
+  const peakMs = Math.round((pk.t - imp.t) * 1000);
+  const jl = stdJudge(stdGet('lag', null, TB), lag, H), jp = stdJudge(stdGet('speed_peak', null, TB), peakMs, H);
+  const jk = stdJudge(stdGet('lag_keep', null, TB), keep, H);
+  const rank = { good: 0, warn: 1, fix: 2 };
+  const st = [jl, jp, jk].reduce((m, v) => rank[v] > rank[m] ? v : m, 'good');
+  const pkIt = stdGet('speed_peak', null, TB), lagIt = stdGet('lag', null, TB);
+  put('speed_peak', null, peakMs, { as: 'release', label: 'リリースの時機（ため・ヘッドが一番速い時刻）', status: st, lag: Math.round(lag), keep, lagLate: Math.round(lagLate), peakMs,
+    guide: 'ため ' + stdGuideText(lagIt, H) + '、残っている割合 ' + stdGuideText(stdGet('lag_keep', null, TB), H).trim() + '、一番速い時刻 ' + stdGuideText(pkIt, H),
+    note: 'ため ' + Math.round(lag) + '°（' + ({ good: '良い', warn: '注意', fix: '直す' })[jl] + '）、腰の高さを過ぎたあたりで ' + Math.round(lagLate) + '°＝' + keep.toFixed(2) + '（' + ({ good: '良い', warn: '注意', fix: '直す' })[jk] + '）、一番速い時刻 ' + (peakMs >= 0 ? '+' : '') + peakMs + ' ms（' + ({ good: '良い', warn: '注意', fix: '直す' })[jp] + '）。マイナスはインパクトより前', source: lagIt.source + ' ／ ' + pkIt.source, sure: lagIt.sure });
+  // 5. 支点（胸の中心）のずれ：トップ → インパクト
+  const top = down[0], hi = near(imp.t);
+  const dv = { lr: cm(hi.hub.x - top.hub.x), ud: cm(hi.hub.y - top.hub.y), fb: cm(hi.hub.z - top.hub.z) };
+  // 目標側への動きは体重移動なので数えない。後ろへの動き・上下・前後のうち一番大きいもの
+  const big = [Math.min(0, dv.lr), dv.ud, dv.fb].reduce((m, v) => Math.abs(v) > Math.abs(m) ? v : m, 0);
+  put('hub_move', null, big, { move: dv, note: '左右 ' + (dv.lr >= 0 ? '+' : '') + dv.lr + '（目標側へは体重移動なので数えない）、上下 ' + dv.ud + '、前後 ' + dv.fb + ' cm' });
+  // 6. 振り子のなめらかさ：ダウン中（トップ → インパクト）に速さが落ちた回数と量
+  let drops = 0, lost = 0, run = 0;
+  for (let i = 1; i < down.length; i++) {
+    const f = down[i];
+    if (f.t > imp.t) break;
+    const d = down[i - 1].speed - f.speed;
+    if (d > 1e-6) run += d;
+    else { if (run > 0.05) { drops++; lost += run; } run = 0; }
+  }
+  if (run > 0.05) { drops++; lost += run; }
+  put('smooth', null, Math.round(lost * 100) / 100, { drops, note: drops ? '速さが ' + drops + ' 回落ちた（合わせて ' + lost.toFixed(2) + ' m/s）' : '速さは途中で落ちていない' });
+  const worst = items.reduce((m, it) => rank[it.status] > rank[m] ? it.status : m, 'good');
+  return { items, worst };
+}
+// ---- TRJ-PURE-END
+// ---- NOTE-PURE-BEGIN（練習カードと練習ノート：画面に関係しない計算）
+// src = { date, club, view, findings, fix: { title, change, before, after }, drills: [文字], check, vals, prevVals, against, id? }
+function noteMake(src) {
+  const s = src || {};
+  const drills = (s.drills || []).filter(Boolean).map(t => ({ text: String(t), done: false }));
+  return {
+    id: s.id || ('n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
+    at: s.date || new Date().toISOString(),
+    club: s.club || '', view: s.view || '',
+    findings: (s.findings || []).slice(0, 3),
+    fix: Object.assign({ title: '今の形を保つ', change: '', before: '', after: '' }, s.fix || {}),
+    drills: drills.length ? drills : [{ text: 'シミュレーターで確かめる', done: false }],
+    check: s.check || 'もう一度撮って読み取り、「まず直すこと」から消えていれば合格',
+    vals: s.vals || {}, prevVals: s.prevVals || null, against: s.against || '基準表', memo: ''
+  };
+}
+// 新しい順、最大 100 枚
+function noteAdd(list, card) { return [card].concat((list || []).filter(x => x.id !== card.id)).slice(0, 100); }
+// all = { notes, std, models, best, sets }
+function noteExport(all) { return JSON.stringify(Object.assign({ app: 'swinglab-notes', v: 1, savedAt: new Date().toISOString() }, all), null, 1); }
+function noteImport(text, all) {
+  const fail = { ok: false, all, msg: '読み込めませんでした（このアプリのファイルではないか、こわれています）。' };
+  let d;
+  try { d = JSON.parse(text); } catch (e) { return fail; }
+  if (!d || typeof d !== 'object' || Array.isArray(d) || d.app !== 'swinglab-notes' || !Array.isArray(d.notes)) return fail;
+  if (d.notes.some(n => !n || typeof n.id !== 'string')) return fail;
+  const byId = (base, add) => { const m = new Map((base || []).map(x => [x.id, x])); for (const x of add || []) if (x && x.id) m.set(x.id, x); return [...m.values()]; };
+  const notes = byId(all.notes, d.notes).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 100);
+  const out = {
+    notes,
+    std: d.std && d.std.changes && Array.isArray(d.std.log) ? d.std : all.std,
+    models: byId(all.models, Array.isArray(d.models) ? d.models : []),
+    best: Object.assign({}, all.best || {}, d.best && typeof d.best === 'object' ? d.best : {}),
+    sets: byId(all.sets, Array.isArray(d.sets) ? d.sets : [])
+  };
+  return { ok: true, all: out, msg: '読み込みました（練習カード ' + d.notes.length + ' 枚）。' };
+}
+// ---- NOTE-PURE-END
+// ---- MODEL-PURE-BEGIN（お手本と自分のベスト：画面に関係しない計算）
+// 長さ（cm）の項目。お手本の身長から自分の身長へ割り戻す。ほかは角度・比率なのでそのまま
+const MODEL_LEN = ['headMove', 'hdTop', 'hdImp', 'ballDiff', 'hipFwd', 'headUp', 'dh', 'planeP6', 'handPath', 'hubLR', 'hubFB', 'hubUD'];
+// 項目の向き（正面・後方・両方）。両方の項目は、向きが違う診断とも比べてよい
+const MODEL_VIEW = { headMove: 'front', hdTop: 'front', hdImp: 'front', finRatio: 'front', bend: 'front', ballDiff: 'front', lagP6: 'front', lagKeep: 'front', shaftLeanP7: 'front', hubLR: 'front',
+  tA: 'back', dT: 'back', hipFwd: 'back', headUp: 'back', dh: 'back', planeP6: 'back', handPath: 'back', hubFB: 'back', tempo: 'both', hubUD: 'both' };
+function modelScale(key, val, modelH, userH) {
+  if (!Number.isFinite(val)) return val;
+  return MODEL_LEN.includes(key) ? val * (userH || 155) / (modelH || 175) : val;
+}
+// vals：自分の診断（view の向き）。target = { heightCm, front, back }。行 = { key, mine, theirs, diff, note }
+function modelCompare(vals, target, userH, view) {
+  const rows = [];
+  for (const [key, mine] of Object.entries(vals || {})) {
+    if (!Number.isFinite(mine) || !MODEL_VIEW[key]) continue;
+    const kv = MODEL_VIEW[key];
+    const own = target ? (target[view] || null) : null, other = target ? (target[view === 'front' ? 'back' : 'front'] || null) : null;
+    let raw = own && Number.isFinite(own[key]) ? own[key] : null;
+    if (raw === null && kv === 'both' && other && Number.isFinite(other[key])) raw = other[key];
+    if (kv !== 'both' && view && kv !== view) raw = null;
+    const theirs = raw === null ? null : modelScale(key, raw, target.heightCm, userH);
+    rows.push({ key, mine, theirs, diff: theirs === null ? null : mine - theirs, note: theirs === null ? 'お手本の値なし' : '' });
+  }
+  return rows;
+}
+// お手本の一覧に足す。同じ名前なら、その向きの値を入れかえる（もう一方の向きは残す）
+function modelUpsert(list, m) {
+  const L = (list || []).map(x => Object.assign({}, x));
+  const name = String(m.name || 'お手本').slice(0, 40);
+  let it = L.find(x => x.name === name);
+  if (!it) { it = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, heightCm: m.heightCm || 175, front: null, back: null, note: m.note || '' }; L.push(it); }
+  if (m.heightCm) it.heightCm = m.heightCm;
+  if (m.view === 'front' || m.view === 'back') it[m.view] = Object.assign({}, m.vals || {});
+  return L;
+}
+// ---- MODEL-PURE-END
+  </script>
 
   <!-- Three.js & OrbitControls (CDN UMD版) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1554,7 +1905,10 @@ function simulateSwingCore(p, perturbation = null, opts = {}) {
       let lp = down[0];
       for (const f of down) if (f.headPos.y < lp.headPos.y) lp = f;
       // ハンドファーストに構えるほど、最下点がボールより先（ダウンブロー）になるよう構え直す
-      const lpTarget = BALL_X + (p.loft < 15 ? -0.025 : (p.loft < 30 ? 0.03 : 0.04)) + (p.addrLean || 0) * 0.004;
+      // 最下点の目標（v6.0.0 でツアーのデータに合わせた）：ドライバーはボールの手前、FW・UT は少し先、
+      // アイアン・ウェッジはツアーの 7番の 3〜5 インチ先（7.5〜12.5 cm、身長 175 cm）の真ん中 10 cm を身長で割り戻す
+      const lpStd = p.loft < 15 ? -0.025 : (p.loft < 23 ? 0.04 : 0.10 * (p.height || 175) / 175);
+      const lpTarget = BALL_X + lpStd + (p.addrLean || 0) * 0.004;
       const dx = lpTarget - lp.headPos.x;
       const xb = BALL_X - dx;
       let yb = lp.headPos.y;
@@ -3579,6 +3933,10 @@ VA.measure = (F, ph, o) => {
   const A = VA.avgK(F, ph.addr, VA.KEYS), T = VA.avgK(F, ph.top, VA.KEYS), I = VA.avgK(F, ph.imp, VA.KEYS), Z = VA.avgK(F, ph.fin, VA.KEYS);
   const legAddr = VA.median([ph.addr - 1, ph.addr, ph.addr + 1].filter(j => j >= 0 && j < F.length).map(j => F[j].scale));
   const cm = VA.LEG_RATIO * o.heightCm / legAddr;            // 1画素あたりの cm
+  // 基準表（あれば）で判定する。基準表がない環境（テスト）では今までの値
+  const STDT = o.std || (typeof stdTable === 'function' ? stdTable() : null);
+  const J = (key, val, fb) => (STDT && typeof stdJudge === 'function') ? stdJudge(stdGet(key, null, STDT), val, o.heightCm) === 'good' : fb;
+  const G = (key, fb) => (STDT && typeof stdGuideText === 'function') ? stdGuideText(stdGet(key, null, STDT), o.heightCm) : fb;
   const rows = [], guess = {}, tips = [], vals = {};
   const add = (label, value, guide, ok, note) => rows.push({ label, value, guide, ok, note: note || '' });
   const back = F[ph.top].t - F[ph.addr].t, down = F[ph.imp].t - F[ph.top].t;
@@ -3600,9 +3958,10 @@ VA.measure = (F, ph, o) => {
     const headMove = Math.max(Math.abs(hdTop), Math.abs(hdImp), Math.abs(hvImp));
     Object.assign(vals, { headMove, hdTop, hdImp });
     guess.head = headMove < 5 ? 'still' : (headMove < 10 ? 'normal' : 'moves');
-    add('頭の動き（アドレスから一番動いた量）', `${headMove.toFixed(0)} cm`, '5 cm 以内', headMove < 5,
+    const headOk = J('head_move', headMove, headMove < 5);
+    add('頭の動き（アドレスから一番動いた量）', `${headMove.toFixed(0)} cm`, G('head_move', '5 cm 以内'), headOk,
         `トップで${hdTop < 0 ? '後ろ' : '目標側'}へ ${Math.abs(hdTop).toFixed(0)} cm、インパクトで${hdImp < 0 ? '後ろ' : '目標側'}へ ${Math.abs(hdImp).toFixed(0)} cm`);
-    if (headMove >= 5) tips.push(Math.abs(hdTop) >= Math.abs(hdImp)
+    if (!headOk) tips.push(Math.abs(hdTop) >= Math.abs(hdImp)
       ? 'バックスイングで頭が後ろへ流れています（スウェー）。後ろ足の内側で体重を受け止めて、頭の位置を保つと打点がそろいます。'
       : 'インパクトで頭が目標側へ出ています（突っ込み）。ボールの後ろに頭を残したまま振り抜くと、最下点が安定します。');
 
@@ -3657,7 +4016,7 @@ VA.measure = (F, ph, o) => {
     else guess.spine = 'keep';
     add('前傾キープ（インパクトでの前傾の変化）', `${sgn(dT, 0)}°`, '±5° 以内', Math.abs(dT) <= 5,
         `トップ ${tT.toFixed(0)}°／インパクト ${tI.toFixed(0)}°、頭の上下 ${sgn(headUp, 0)} cm（+ が上）`);
-    add('腰の前への出（アーリーエクステンション）', `${sgn(hipFwd, 0)} cm`, '5 cm 以内', hipFwd <= 5, '+ がボール側へ出た量');
+    add('腰の前への出（アーリーエクステンション）', `${sgn(hipFwd, 0)} cm`, G('early_ext', '5 cm 以内'), J('early_ext', hipFwd, hipFwd <= 5), '+ がボール側へ出た量');
     if (guess.spine === 'up') tips.push(hipFwd > 8
       ? 'インパクトで腰がボール側へ出て、上体が起きています（アーリーエクステンション）。お尻を後ろの壁につけたまま回るイメージで。'
       : 'インパクトで上体が起き上がっています。トップの前傾のまま、胸を下に向けて回すとトップ・薄い当たりが減ります。');
@@ -3665,7 +4024,7 @@ VA.measure = (F, ph, o) => {
     const hdx = Math.max(Math.abs((T.head.x - A.head.x) * cm), Math.abs((I.head.x - A.head.x) * cm), Math.abs(headUp));
     guess.head = hdx < 5 ? 'still' : (hdx < 10 ? 'normal' : 'moves');
     vals.headMove = hdx;
-    add('頭の動き（前後・上下）', `${hdx.toFixed(0)} cm`, '5 cm 以内', hdx < 5);
+    add('頭の動き（前後・上下）', `${hdx.toFixed(0)} cm`, G('head_move', '5 cm 以内'), J('head_move', hdx, hdx < 5));
 
     if (o.ball) {
       const shaft = Math.atan2(o.ball.y - A.hands.y, Math.abs(o.ball.x - A.hands.x)) * 180 / Math.PI;
@@ -3676,8 +4035,8 @@ VA.measure = (F, ph, o) => {
           `手元の高さにすると ${sgn(dh)} cm（+ がハンドアップ）。カメラが手元の高さにないとずれます。`);
     }
   }
-  const tempoOk = tempo >= 2.3 && tempo <= 4;
-  if (Number.isFinite(tempo)) add('テンポ（バックスイング : ダウンスイング）', `${r1(tempo)} : 1`, '約 3 : 1', tempoOk, 'コマの間隔が粗いと、ずれます');
+  const tempoOk = J('tempo', tempo, tempo >= 2.3 && tempo <= 4);
+  if (Number.isFinite(tempo)) add('テンポ（バックスイング : ダウンスイング）', `${r1(tempo)} : 1`, G('tempo', '約 3 : 1'), tempoOk, 'コマの間隔が粗いと、ずれます');
   if (Number.isFinite(tempo) && tempo < 2.3) tips.push('切り返しが速い（打ち急ぎ）傾向です。トップで一瞬「間」を作るつもりで。');
   vals.tempo = tempo;
   return { rows, guess, tips, tempo, vals, cmPerPx: cm };
@@ -3794,7 +4153,143 @@ VA.compare = (prev, cur) => {
   }
   return rows;
 };
+// ---- v6：手元の自動読み取りとヘッドのタップ ----
+// P6（ダウンで手元が腰の高さ）・P8（フォローで手元が腰の高さ）のコマを探す。見つからなければ null
+VA.findP6P8 = (F, ph) => {
+  const hipY = (i) => F[i].k.hip.y, hy = (i) => F[i].k.hands.y;
+  let p6 = null, p8 = null;
+  for (let i = ph.top + 1; i <= ph.imp && i < F.length; i++) if (hy(i) >= hipY(i)) { p6 = i; break; }
+  for (let i = ph.imp + 1; i < F.length && (ph.fin === undefined || i <= ph.fin); i++) if (hy(i) <= hipY(i)) { p8 = i; break; }
+  return { p6, p8 };
+};
+// taps = { p4, p6, p7, p8 }：ヘッドの位置（画素 {x, y}）か null。ph に p6・p8 を含める
+// o = { view, hand, heightCm, cmPerPx?, ball?, table? }
+VA.measureTaps = (F, ph, taps, o) => {
+  const rows = [], vals = {};
+  const T0 = taps || {};
+  const add = (label, value, guide, okv, note) => rows.push({ label, value, guide, ok: okv, note: note || '', tap: true });
+  const ok = (i) => Number.isInteger(i) && i >= 0 && i < F.length;
+  if (!ok(ph.addr) || !ok(ph.top) || !ok(ph.imp)) return { rows, vals };
+  const A = F[ph.addr].k, T = F[ph.top].k, I = F[ph.imp].k;
+  const cm = o.cmPerPx || (VA.LEG_RATIO * o.heightCm / (F[ph.addr].scale || 1));
+  const TB = o.table || (typeof stdTable === 'function' ? stdTable() : null);
+  const J = (key, v) => (TB && typeof stdJudge === 'function') ? stdJudge(stdGet(key, null, TB), v, o.heightCm) === 'good' : null;
+  const G = (key) => (TB && typeof stdGuideText === 'function') ? stdGuideText(stdGet(key, null, TB), o.heightCm) : '';
+  const ang = (u, v) => { const c = (u.x * v.x + u.y * v.y) / ((Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y)) || 1); return Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI; };
+  const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+  const NA = 'ヘッドに印をつけると測れます';
+  const tg = o.hand === 'Right' ? 1 : -1;
+  if (o.view === 'front') {
+    // リード肩：右打ちは左肩。骨格の左右が逆なら入れ替える（足首の並びで確かめる）
+    let leadIsL = o.hand === 'Right';
+    if (((leadIsL ? A.la.x - A.ra.x : A.ra.x - A.la.x) * tg) < 0) leadIsL = !leadIsL;
+    const LS = (k) => (leadIsL ? k.ls : k.rs);
+    const lagAt = (i, head) => ang(sub(F[i].k.hands, LS(F[i].k)), sub(head, F[i].k.hands));
+    // アーリーリリース：P6 の腕とシャフトの角度（0° が一直線）と、トップからどれだけ残っているか
+    if (ok(ph.p6) && T0.p6) {
+      const lag6 = lagAt(ph.p6, T0.p6);
+      vals.lagP6 = lag6;
+      let note = '0° が腕とシャフトが一直線（ほどけきった形）';
+      let okv = null;
+      if (T0.p4) {
+        const lag4 = lagAt(ph.top, T0.p4);
+        vals.lagKeep = lag4 > 1 ? lag6 / lag4 : 1;
+        okv = J('lag_keep', vals.lagKeep);
+        note = 'トップ ' + lag4.toFixed(0) + '° → 腰の高さ ' + lag6.toFixed(0) + '°（残っている割合 ' + vals.lagKeep.toFixed(2) + '、基準 ' + G('lag_keep').trim() + '）';
+      }
+      add('ため（ダウンで手元が腰の高さのときの腕とシャフトの角度）', lag6.toFixed(0) + '°', T0.p4 ? 'トップからの残り ' + G('lag_keep').trim() : 'トップにも印をつけると判定します', okv, note);
+    } else add('ため（ダウンで手元が腰の高さのときの腕とシャフトの角度）', '未入力', '', null, ok(ph.p6) ? NA : 'ダウンで手元が腰の高さの場面が見つかりませんでした');
+    // インパクトのシャフトの傾き（+ が手元が目標側＝ハンドファースト）
+    if (T0.p7) {
+      const lean = Math.atan2((I.hands.x - T0.p7.x) * tg, T0.p7.y - I.hands.y) * 180 / Math.PI;
+      vals.shaftLeanP7 = lean;
+      add('インパクトのシャフトの傾き', (lean >= 0 ? '+' : '') + lean.toFixed(0) + '°', '参考（+ がハンドファースト）', null, '30 fps ではインパクトのコマがずれやすいので目安です');
+    } else add('インパクトのシャフトの傾き', '未入力', '', null, NA);
+    // 支点（両肩の中点）：トップ → インパクト。左右は + が目標側、上下は + が上
+    vals.hubLR = (I.sh.x - T.sh.x) * tg * cm;
+    vals.hubUD = (T.sh.y - I.sh.y) * cm;
+    const big = [Math.min(0, vals.hubLR), vals.hubUD].reduce((m, v) => Math.abs(v) > Math.abs(m) ? v : m, 0);
+    add('支点（両肩の中点）のずれ（トップ → インパクト）', (big >= 0 ? '+' : '') + big.toFixed(1) + ' cm', G('hub_move'), J('hub_move', big),
+      '左右 ' + (vals.hubLR >= 0 ? '+' : '') + vals.hubLR.toFixed(1) + ' cm（目標側へは体重移動なので数えない）、上下 ' + (vals.hubUD >= 0 ? '+' : '') + vals.hubUD.toFixed(1) + ' cm');
+  } else {
+    const f = Math.sign(A.nose.x - A.hip.x) || 1;             // ボールの方向（画像の x の向き）
+    // スイング面：P6 のヘッドが、アドレスのシャフトの線（手元 → ボール）より上か下か
+    const end = o.ball || T0.p7 || null;
+    if (ok(ph.p6) && T0.p6 && end) {
+      const d = sub(end, A.hands), v = sub(T0.p6, A.hands), L = Math.hypot(d.x, d.y) || 1;
+      const above = -(d.x * v.y - d.y * v.x) / L * (Math.sign(d.x) || 1) * cm;
+      vals.planeP6 = above;
+      add('スイング面（ダウンで手元が腰の高さのときのヘッド）', (above >= 0 ? '+' : '') + above.toFixed(1) + ' cm', G('plane_dev'), J('plane_dev', above),
+        'アドレスのシャフトの線より + が上（上から下りてくる＝アウトサイドイン気味）、− が下（下から入りすぎ）');
+    } else add('スイング面（ダウンで手元が腰の高さのときのヘッド）', '未入力', '', null, !end ? 'ボールかインパクトのヘッドにも印をつけてください' : NA);
+    // 手元の通り道：P6 で手元が体から離れていないか（アドレスとの差、+ がボール側）
+    if (ok(ph.p6)) {
+      const H6 = F[ph.p6].k;
+      vals.handPath = ((H6.hands.x - H6.hip.x) - (A.hands.x - A.hip.x)) * f * cm;
+      add('手元の通り道（ダウンで腰の高さ、アドレスとの差）', (vals.handPath >= 0 ? '+' : '') + vals.handPath.toFixed(1) + ' cm', '参考（+ がボール側へ離れた）', null, '手元が体から離れると、アウトサイドイン・シャンクの原因になります');
+    }
+    vals.hubFB = (I.sh.x - T.sh.x) * f * cm;
+    vals.hubUD = (T.sh.y - I.sh.y) * cm;
+    const big = [vals.hubFB, vals.hubUD].reduce((m, v) => Math.abs(v) > Math.abs(m) ? v : m, 0);
+    add('支点（両肩の中点）のずれ（トップ → インパクト）', (big >= 0 ? '+' : '') + big.toFixed(1) + ' cm', G('hub_move'), J('hub_move', big),
+      '前後 ' + (vals.hubFB >= 0 ? '+' : '') + vals.hubFB.toFixed(1) + ' cm（+ がボール側）、上下 ' + (vals.hubUD >= 0 ? '+' : '') + vals.hubUD.toFixed(1) + ' cm');
+  }
+  return { rows, vals };
+};
 // ---- VA-PURE-END ----
+// ---- SET-PURE-BEGIN（正面と後方の1セット：画面に関係しない計算） ----
+// 項目の担当の向き。both は両方で測れる項目（judge が判定に使う向き、std はばらつきの幅に使う基準表の key）
+VA.OWNER = {
+  headMove: 'front', hdTop: 'front', hdImp: 'front', finRatio: 'front', bend: 'front', ballDiff: 'front',
+  lagP6: 'front', lagKeep: 'front', shaftLeanP7: 'front', hubLR: 'front',
+  tA: 'back', dT: 'back', hipFwd: 'back', headUp: 'back', dh: 'back', planeP6: 'back', handPath: 'back', hubFB: 'back',
+  tempo: { both: true, judge: 'back', std: 'tempo' },
+  hubUD: { both: true, judge: 'back', std: 'hub_move' }
+};
+// frontRec・backRec：診断の記録（{ id, at, view, club, vals }）か null。ctx = { heightCm, table }
+function setMerge(frontRec, backRec, ctx) {
+  const c = ctx || {};
+  const H = c.heightCm || 155, TB = c.table || (typeof STD_DEFAULT !== 'undefined' ? STD_DEFAULT : null);
+  const fv = (frontRec && frontRec.vals) || {}, bv = (backRec && backRec.vals) || {};
+  const rows = [], vals = {};
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k) && Number.isFinite(o[k]);
+  for (const [key, own] of Object.entries(VA.OWNER)) {
+    if (own && own.both) {
+      const inF = has(fv, key), inB = has(bv, key);
+      if (!inF && !inB) continue;
+      const pref = own.judge;
+      const from = (pref === 'back' ? inB : inF) ? pref : (inB ? 'back' : 'front');
+      const val = from === 'back' ? bv[key] : fv[key];
+      let both = null, spread = false;
+      if (inF && inB) {
+        both = { front: fv[key], back: bv[key] };
+        const it = TB && typeof stdGet === 'function' ? stdGet(own.std, null, TB) : null;
+        const half = it ? (stdRange(it, H).good[1] - stdRange(it, H).good[0]) / 2 : Infinity;
+        spread = Math.abs(fv[key] - bv[key]) > half + 1e-9;
+      }
+      rows.push({ key, val, from, both, spread });
+      vals[key] = val;
+    } else {
+      const src = own === 'front' ? fv : bv, other = own === 'front' ? bv : fv;
+      if (has(src, key)) { rows.push({ key, val: src[key], from: own, both: null, spread: false }); vals[key] = src[key]; }
+      else if (has(other, key) && key !== 'headMove') { rows.push({ key, val: other[key], from: own === 'front' ? 'back' : 'front', both: null, spread: false }); vals[key] = other[key]; }
+    }
+  }
+  return { rows, vals };
+}
+// 同じ日・同じ番手の、正面と後方の記録の組（新しい順）
+function setCandidates(hist) {
+  const day = (at) => { const d = new Date(at); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  const out = [];
+  const L = (hist || []).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  for (const f of L.filter(x => x.view === 'front')) {
+    for (const b of L.filter(x => x.view === 'back')) {
+      if (b.club === f.club && day(b.at) === day(f.at)) out.push({ front: f, back: b });
+    }
+  }
+  return out;
+}
+// ---- SET-PURE-END ----
 
 /**
  * ============================================================================
@@ -3857,7 +4352,7 @@ function vaOpen() {
 function vaClose() { $va('video-modal').hidden = true; const v = $va('vm-video'); if (!v.paused) v.pause(); }
 
 function vaResetAnalysis() {
-  va.frames = []; va.F = []; va.ph = null; va.result = null; va.ball = null; va.recId = null;
+  va.frames = []; va.F = []; va.ph = null; va.result = null; va.ball = null; va.recId = null; va.taps = {}; va.tapScene = null;
   $va('vm-result').innerHTML = '';
   $va('vm-ball-txt').textContent = '未設定（なくても診断できます）';
   document.querySelectorAll('.vm-jump').forEach(b => { b.disabled = true; });
@@ -3898,7 +4393,11 @@ function vaResize() {
   const ar = v.videoWidth / v.videoHeight;
   stage.style.aspectRatio = String(ar);
   stage.style.width = `min(100%, calc(${window.innerWidth <= 820 ? 62 : 56}dvh * ${ar.toFixed(4)}))`;
-  const c = $va('vm-canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  const c = $va('vm-canvas');
+  if (c.width !== v.videoWidth || c.height !== v.videoHeight) {   // 動画が変わったときだけ、大きさを合わせて拡大を戻す
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    if (va.zoom) va.zoom.reset();
+  }
   vaDraw();
 }
 
@@ -3927,6 +4426,15 @@ function vaDraw() {
     }
     g.fillStyle = 'rgba(250, 204, 21, 0.95)';
     for (const i of [0, 15, 16, 23, 24]) { const p = f.p[i]; if (p && p.v >= 0.2) { g.beginPath(); g.arc(p.x, p.y, u * 1.6, 0, Math.PI * 2); g.fill(); } }
+  }
+  if (va.taps && va.F && va.F.length) {
+    for (const [sc, tp] of Object.entries(va.taps)) {
+      if (!tp || Math.abs(tp.t - v.currentTime) > 0.04) continue;
+      const fr = vaNearestFrame(tp.t);
+      g.strokeStyle = '#facc15'; g.lineWidth = u * 1.2;
+      if (fr && fr.k) { g.beginPath(); g.moveTo(fr.k.hands.x, fr.k.hands.y); g.lineTo(tp.x, tp.y); g.stroke(); }
+      g.strokeRect(tp.x - u * 4, tp.y - u * 4, u * 8, u * 8);
+    }
   }
   if (va.ball) {
     g.strokeStyle = '#f8fafc'; g.lineWidth = u;
@@ -3979,10 +4487,8 @@ async function vaRun() {
     ph = VA.findPhases(F);
     if (ph.error) throw new Error(ph.error);
     va.F = F; va.ph = ph;
-    va.result = VA.measure(F, ph, {
-      view: $va('vm-view').value, hand: state.handedness, heightCm: state.height, ball: va.ball,
-      lclub: state.lclub, stdBallRel: vaStdBallRel(), ballSteps: BALL_STEPS
-    });
+    va.taps = {};
+    va.result = vaMeasureAll();
     vaRecord();
     vaProgress(1);
     vaStatus(`読み取りました（${F.length} コマ）。下の結果を確認して、「シミュレーターで打つ」を押してください。`, 'ok');
@@ -4148,26 +4654,32 @@ function vaInit() {
   $va('video-modal').addEventListener('click', (e) => { if (e.target.id === 'video-modal') vaClose(); });
   $va('vm-pick').addEventListener('click', () => $va('vm-file').click());
   $va('vm-file').addEventListener('change', (e) => { vaLoadFile(e.target.files[0]); e.target.value = ''; });
-  $va('vm-view').addEventListener('change', () => { if (va.F.length && va.ph) { va.result = VA.measure(va.F, va.ph, { view: $va('vm-view').value, hand: state.handedness, heightCm: state.height, ball: va.ball, lclub: state.lclub, stdBallRel: vaStdBallRel(), ballSteps: BALL_STEPS }); vaRecord(); vaRenderResult(); } });
+  $va('vm-view').addEventListener('change', () => { if (va.F.length && va.ph) { va.result = vaMeasureAll(); vaRecord(); vaRenderResult(); } });
   $va('vm-run').addEventListener('click', vaRun);
   $va('vm-ball').addEventListener('click', () => {
     va.picking = !va.picking;
     $va('vm-ball').classList.toggle('on', va.picking);
     $va('vm-stage').classList.toggle('picking', va.picking);
-    if (va.picking) vaStatus('動画の中のボールをタップしてください（アドレスの場面で）。');
+    if (va.picking) vaStatus('動画の中のボールに指を置いてください。指の上に拡大鏡が出るので、十字をボールの中心に合わせて指を離します（アドレスの場面で）。2本指で広げると動画を拡大できます。');
   });
-  $va('vm-canvas').addEventListener('click', (e) => {
+  va.zoom = zoomAttach($va('vm-stage'), $va('vm-stage').querySelector('.vm-zoom'), $va('vm-canvas'), {
+    media: v,
+    isPicking: () => !!va.picking || !!va.tapScene,
+    onMark: (pt) => (va.tapScene ? vaSetHead(pt) : vaSetBall(pt)),
+    onChange: (view) => { $va('vm-zoom-reset').disabled = view.scale <= 1; }
+  });
+  $va('vm-zoom-reset').addEventListener('click', () => va.zoom.reset());
+  function vaSetBall(pt) {
     if (!va.picking) return;
-    const c = $va('vm-canvas'), rc = c.getBoundingClientRect();
-    va.ball = { x: (e.clientX - rc.left) / rc.width * c.width, y: (e.clientY - rc.top) / rc.height * c.height };
+    va.ball = { x: pt.x, y: pt.y };
     va.picking = false;
     $va('vm-ball').classList.remove('on');
     $va('vm-stage').classList.remove('picking');
     $va('vm-ball-txt').textContent = '設定しました（ボール位置・ハンドファースト・手元の高さも診断します）';
     vaStatus('ボールの位置を設定しました。');
-    if (va.F.length && va.ph) { va.result = VA.measure(va.F, va.ph, { view: $va('vm-view').value, hand: state.handedness, heightCm: state.height, ball: va.ball, lclub: state.lclub, stdBallRel: vaStdBallRel(), ballSteps: BALL_STEPS }); vaRecord(); vaRenderResult(); }
+    if (va.F.length && va.ph) { va.result = vaMeasureAll(); vaRecord(); vaRenderResult(); }
     vaDraw();
-  });
+  }
   $va('vm-seek').addEventListener('input', (e) => { v.currentTime = +e.target.value; });
   v.addEventListener('seeked', vaDraw);
   v.addEventListener('play', () => { $va('vm-play').textContent = '一時停止'; requestAnimationFrame(vaLoop); });
@@ -4197,8 +4709,8 @@ function vaInit() {
       <input type="file" id="vm-file" accept="video/*" hidden />
     </div>
     <div class="vm-stage" id="vm-stage">
-      <video id="vm-video" playsinline muted preload="auto"></video>
-      <canvas id="vm-canvas"></canvas>
+      <div class="vm-zoom"><video id="vm-video" playsinline muted preload="auto"></video>
+      <canvas id="vm-canvas"></canvas></div>
       <div class="vm-phase" id="vm-phase"></div>
       <div class="vm-empty" id="vm-empty">撮影ガイドや iPhone のカメラで撮った動画を選んでください。<br>全身（頭から足首まで）とボールが写っている動画が向いています。</div>
     </div>
@@ -4209,6 +4721,7 @@ function vaInit() {
       <button id="vm-next" title="少し進める">次のコマ</button>
       <input type="range" id="vm-seek" min="0" max="1" step="0.001" value="0" aria-label="再生位置" />
       <span id="vm-time" class="vm-time">0.00 秒</span>
+      <button id="vm-zoom-reset" title="動画の拡大をやめて元の大きさに戻す" disabled>元の大きさ</button>
     </div>
     <div class="vm-ctrl">
       <button class="vm-jump" data-ph="addr" disabled>アドレス</button>
@@ -4223,6 +4736,49 @@ function vaInit() {
     <div class="vm-row">
       <button id="vm-run" class="primary" disabled>骨格を読み取って診断</button>
       <div class="vm-prog"><div id="vm-bar"></div></div>
+    </div>
+    <div class="vm-row vm-taps-row">
+      <div id="vm-taps" class="vm-taps">
+        <div class="vm-taps-h">ヘッドに印をつける（4か所・あると詳しく診断）</div>
+        <div class="vm-taps-btns">
+          <button type="button" data-scene="p4" disabled>トップ</button>
+          <button type="button" data-scene="p6" disabled>ダウン・腰の高さ</button>
+          <button type="button" data-scene="p7" disabled>インパクト</button>
+          <button type="button" data-scene="p8" disabled>フォロー・腰の高さ</button>
+        </div>
+        <div id="vm-taps-msg" class="vm-note2">診断のあとに押せます。場面のボタンを押すと、その場面に動画が動きます。「前のコマ」「次のコマ」で合わせてから、ヘッドに指を置いて離します。</div>
+      </div>
+    </div>
+    <div class="vm-row vm-set-row">
+      <details id="vm-set" class="vm-taps vm-fold">
+        <summary class="vm-taps-h">正面と後方をセットにする</summary>
+        <div class="vm-note2">同じ日・同じ番手で正面と後方を1本ずつ読み取ると、項目ごとによく見える向きの値を使って1つにまとめます。</div>
+        <div class="vm-set-sel">
+          <label>正面 <select id="vm-set-front"></select></label>
+          <label>後方 <select id="vm-set-back"></select></label>
+          <button type="button" id="vm-set-go">セットで見る</button>
+        </div>
+        <div id="vm-set-out"></div>
+      </details>
+    </div>
+    <div class="vm-row vm-model-row">
+      <details id="vm-model" class="vm-taps vm-fold">
+        <summary class="vm-taps-h">お手本（プロ・トップアマ）と自分のベスト</summary>
+        <div class="vm-set-sel">
+          <label>比べる相手 <select id="vm-model-sel"><option value="">基準表（公開データ）</option></select></label>
+          <button type="button" id="vm-best-set">今の診断を自分のベストにする</button>
+        </div>
+        <details class="vm-model-add">
+          <summary>今の診断をお手本として登録する</summary>
+          <div class="vm-note2">好きなプロ・トップアマの動画を読み取ったあとに登録します。スローモーションで、真正面か真後ろから撮った動画が向いています（斜めだと値がずれます）。動画はこの端末の中だけで扱います。</div>
+          <div class="vm-set-sel">
+            <label>名前 <input type="text" id="vm-model-name" maxlength="40" placeholder="例：女子プロA"></label>
+            <label>身長 <input type="number" id="vm-model-h" min="130" max="210" step="1" placeholder="175" style="width:5em"> cm</label>
+            <button type="button" id="vm-model-add">登録</button>
+          </div>
+        </details>
+        <div id="vm-model-out"></div>
+      </details>
     </div>
     <div id="vm-status" class="vm-status">動画はこの端末の中だけで処理し、どこにも送りません（骨格を見つける部品だけをインターネットから読み込みます）。</div>
     <div id="vm-result"></div>
@@ -4521,6 +5077,7 @@ function pxRenderWhat() {
       + va.result.rows.map(x => '<tr><td>' + x.label + '</td><td class="vm-val">' + x.value + '</td><td>' + x.guide + '</td><td>' + mark(x.ok) + '</td></tr>').join('')
       + '</tbody></table></div><div class="vm-note2">数値は1台のカメラの映像から測った目安です。</div></details>';
   }
+  html += '<div id="px-trj" class="px-trj"></div>';
   html += '<div class="px-row"><button type="button" class="primary" id="px-to-fix">まず直す1つへ</button></div>';
   document.getElementById('px-what').innerHTML = html;
   document.getElementById('px-to-fix').addEventListener('click', () => pxOpenStep(3));
@@ -4555,7 +5112,7 @@ px.videoApplied = false; px.lastResult = null;
 const PX_VA_PARTS = (() => {
   const $p = (id) => document.getElementById(id);
   return {
-    side: [$p('vm-ctx'), $p('vm-pick').closest('.vm-row'), $p('vm-ball').closest('.vm-row'), $p('vm-run').closest('.vm-row'), $p('vm-status')],
+    side: [$p('vm-ctx'), $p('vm-pick').closest('.vm-row'), $p('vm-ball').closest('.vm-row'), $p('vm-run').closest('.vm-row'), $p('vm-taps').closest('.vm-row'), $p('vm-set').closest('.vm-row'), $p('vm-model').closest('.vm-row'), $p('vm-status')],
     stage: [$p('vm-stage'), ...document.querySelectorAll('#video-modal .vm-ctrl')],
   };
 })();
@@ -4667,6 +5224,630 @@ new IntersectionObserver((ents) => {
 document.getElementById('px-legend-btn').addEventListener('click', () => document.body.classList.toggle('px-legend'));
 </script>
 <script>
+// ---- ZOOM-PURE-BEGIN（動画の枠の中の拡大：画面に関係しない計算）
+// view = { scale, tx, ty, boxW, boxH, srcW, srcH }。枠の中の点（左上が 0,0）と、動画の画素の位置を行き来する
+function zoomToSrc(pt, view) {
+  return { x: (pt.x - view.tx) / view.scale * view.srcW / view.boxW, y: (pt.y - view.ty) / view.scale * view.srcH / view.boxH };
+}
+function zoomFromSrc(s, view) {
+  return { x: s.x * view.boxW / view.srcW * view.scale + view.tx, y: s.y * view.boxH / view.srcH * view.scale + view.ty };
+}
+// 倍率を 1〜5 にし、動画が枠からはみ出して空きができないように、ずらしを直す
+function zoomClamp(view) {
+  const scale = Math.min(5, Math.max(1, view.scale));
+  const cl = (v, lo) => Math.min(0, Math.max(lo, v));
+  const tx = scale === 1 ? 0 : cl(view.tx, view.boxW - view.boxW * scale);
+  const ty = scale === 1 ? 0 : cl(view.ty, view.boxH - view.boxH * scale);
+  return Object.assign({}, view, { scale, tx: tx || 0, ty: ty || 0 });
+}
+// ---- ZOOM-PURE-END
+// 動画の枠に、2本指の拡大・1本指のずらし・印をつけるときの拡大鏡をつける
+// box: 枠（vm-stage）、inner: 拡大する中身、srcCanvas: 印を描く canvas（大きさ＝動画の画素）
+// o = { isPicking(): bool, onMark({x,y}), media: video, onChange(view) }
+function zoomAttach(box, inner, srcCanvas, o) {
+  let view = { scale: 1, tx: 0, ty: 0, boxW: 1, boxH: 1, srcW: 1, srcH: 1 };
+  const pts = new Map();
+  let pinch = null, pan = null, picking = null;
+  const loupe = document.createElement('canvas');
+  loupe.className = 'zoom-loupe'; loupe.width = 240; loupe.height = 240; loupe.hidden = true;
+  document.body.appendChild(loupe);
+  const sync = () => {
+    const r = box.getBoundingClientRect();
+    view.boxW = r.width || 1; view.boxH = r.height || 1;
+    view.srcW = srcCanvas.width || 1; view.srcH = srcCanvas.height || 1;
+  };
+  const apply = () => {
+    view = zoomClamp(view);
+    inner.style.transform = view.scale === 1 ? '' : `translate(${view.tx}px, ${view.ty}px) scale(${view.scale})`;
+    box.classList.toggle('zoomed', view.scale > 1);
+    if (o.onChange) o.onChange(view);
+  };
+  const local = (e) => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const drawLoupe = (e, s) => {
+    const R = 120, MAG = 3;
+    const r = srcCanvas.getBoundingClientRect();
+    const pxPerSrc = r.width / srcCanvas.width;               // 画面の 1px が動画の何画素か（拡大中も含む）
+    const half = (R / 2) / (MAG * pxPerSrc);                    // 窓の半分に入る動画の画素
+    const g = loupe.getContext('2d'), W = loupe.width;
+    g.save(); g.clearRect(0, 0, W, W);
+    g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 2, 0, Math.PI * 2); g.clip();
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, W);
+    try { if (o.media && o.media.videoWidth) g.drawImage(o.media, s.x - half, s.y - half, half * 2, half * 2, 0, 0, W, W); } catch (err) { /* 描けないときは黒のまま */ }
+    g.drawImage(srcCanvas, s.x - half, s.y - half, half * 2, half * 2, 0, 0, W, W);
+    g.strokeStyle = '#facc15'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(W / 2 - 22, W / 2); g.lineTo(W / 2 + 22, W / 2); g.moveTo(W / 2, W / 2 - 22); g.lineTo(W / 2, W / 2 + 22); g.stroke();
+    g.restore();
+    g.strokeStyle = '#f8fafc'; g.lineWidth = 3; g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 2, 0, Math.PI * 2); g.stroke();
+    loupe.style.left = (e.clientX - R / 2) + 'px';
+    loupe.style.top = Math.max(4, e.clientY - R - 70) + 'px';
+    loupe.hidden = false;
+  };
+  box.addEventListener('pointerdown', (e) => {
+    sync();
+    pts.set(e.pointerId, local(e));
+    try { box.setPointerCapture(e.pointerId); } catch (err) { /* 古いブラウザ */ }
+    if (pts.size === 2) {
+      picking = null; loupe.hidden = true; pan = null;
+      const [a, b] = [...pts.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, v: Object.assign({}, view) };
+    } else if (pts.size === 1) {
+      if (o.isPicking()) { picking = { id: e.pointerId }; drawLoupe(e, zoomToSrc(local(e), view)); }
+      else if (view.scale > 1) pan = { p: local(e), v: Object.assign({}, view) };
+    }
+    e.preventDefault();
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, local(e));
+    if (pinch && pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const s0 = pinch.v.scale, s1 = Math.min(5, Math.max(1, s0 * d / pinch.d));
+      // 2本指の真ん中にあった所が、指について動くように
+      view.scale = s1;
+      view.tx = mid.x - (pinch.mid.x - pinch.v.tx) * s1 / s0;
+      view.ty = mid.y - (pinch.mid.y - pinch.v.ty) * s1 / s0;
+      apply();
+    } else if (picking && picking.id === e.pointerId) {
+      drawLoupe(e, zoomToSrc(local(e), view));
+    } else if (pan) {
+      const p = local(e);
+      view.tx = pan.v.tx + (p.x - pan.p.x); view.ty = pan.v.ty + (p.y - pan.p.y);
+      apply();
+    }
+  });
+  const up = (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const p = local(e);
+    pts.delete(e.pointerId);
+    if (picking && picking.id === e.pointerId && e.type === 'pointerup') {
+      picking = null; loupe.hidden = true;
+      o.onMark(zoomToSrc(p, view));
+    }
+    if (pts.size < 2) pinch = null;
+    if (pts.size === 0) { pan = null; picking = null; loupe.hidden = true; }
+  };
+  box.addEventListener('pointerup', up);
+  box.addEventListener('pointercancel', up);
+  // パソコン：枠の上でホイールを回すと拡大・縮小
+  box.addEventListener('wheel', (e) => {
+    sync();
+    const p = local(e), s0 = view.scale, s1 = Math.min(5, Math.max(1, s0 * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+    view.scale = s1; view.tx = p.x - (p.x - view.tx) * s1 / s0; view.ty = p.y - (p.y - view.ty) * s1 / s0;
+    apply(); e.preventDefault();
+  }, { passive: false });
+  return {
+    reset() { view.scale = 1; view.tx = 0; view.ty = 0; apply(); },
+    get view() { return Object.assign({}, view); }
+  };
+}
+// ---- 動画：ヘッドに印をつける（4か所） ----
+const VA_SCENES = { p4: 'トップ', p6: 'ダウン・腰の高さ', p7: 'インパクト', p8: 'フォロー・腰の高さ' };
+// VA.measure（骨格の数値）に、ヘッドの印から測った行を足す
+function vaMeasureAll() {
+  const o = { view: document.getElementById('vm-view').value, hand: state.handedness, heightCm: state.height, ball: va.ball, lclub: state.lclub, stdBallRel: vaStdBallRel(), ballSteps: BALL_STEPS };
+  const r = VA.measure(va.F, va.ph, o);
+  try {
+    const found = VA.findP6P8(va.F, va.ph);
+    const idxOf = (tp, def) => {
+      if (!tp) return def;
+      let b = 0; va.F.forEach((f, i) => { if (Math.abs(f.t - tp.t) < Math.abs(va.F[b].t - tp.t)) b = i; });
+      return b;
+    };
+    const T = va.taps || {};
+    const ph = Object.assign({}, va.ph, { top: idxOf(T.p4, va.ph.top), p6: idxOf(T.p6, found.p6), imp: idxOf(T.p7, va.ph.imp), p8: idxOf(T.p8, found.p8) });
+    const tr = VA.measureTaps(va.F, ph, T, Object.assign({}, o, { cmPerPx: r.cmPerPx }));
+    r.rows = r.rows.concat(tr.rows);
+    r.vals = Object.assign({}, r.vals, tr.vals);
+    r.taps = JSON.parse(JSON.stringify(T));
+  } catch (e) { console.warn('ヘッドの印の計算', e); }
+  return r;
+}
+// 場面の時刻：印があればその時刻、なければ見つけたコマ
+function vaSceneTime(sc) {
+  if (va.taps && va.taps[sc]) return va.taps[sc].t;
+  if (!va.F.length || !va.ph) return null;
+  const f = VA.findP6P8(va.F, va.ph);
+  const i = { p4: va.ph.top, p6: f.p6, p7: va.ph.imp, p8: f.p8 }[sc];
+  return Number.isInteger(i) ? va.F[i].t : null;
+}
+function vaRenderTaps() {
+  const box = document.getElementById('vm-taps');
+  const ready = !!(va.F && va.F.length && va.ph);
+  box.querySelectorAll('[data-scene]').forEach(b => {
+    const sc = b.dataset.scene;
+    b.disabled = !ready || vaSceneTime(sc) === null;
+    b.classList.toggle('done', !!(va.taps && va.taps[sc]));
+    b.classList.toggle('on', va.tapScene === sc);
+    b.textContent = VA_SCENES[sc] + (va.taps && va.taps[sc] ? '（済）' : '');
+  });
+  const n = va.taps ? Object.values(va.taps).filter(Boolean).length : 0;
+  document.getElementById('vm-taps-msg').textContent = !ready ? '診断のあとに押せます。場面のボタンを押すと、その場面に動画が動きます。「前のコマ」「次のコマ」で合わせてから、ヘッドに指を置いて離します。'
+    : va.tapScene ? '「' + VA_SCENES[va.tapScene] + '」：「前のコマ」「次のコマ」で場面を合わせて、ヘッドに指を置き、拡大鏡の十字をヘッドに合わせて離します。'
+    : '印をつけた場面 ' + n + ' / 4。トップとダウン・腰の高さ（正面）で「ため」、ダウン・腰の高さ（後方）で「スイング面」がわかります。';
+  const hint = document.getElementById('px-vhint');
+  if (hint) hint.textContent = va.tapScene ? '「' + VA_SCENES[va.tapScene] + '」のヘッドに印をつけます。下の「前のコマ」「次のコマ」で場面を合わせて、ヘッドに指を置き、十字を合わせて離します。'
+    : '動画（ボールやヘッドの位置は、ボタンを押してから動画の上に指を置き、拡大鏡の十字を合わせて離します。2本指で広げると拡大できます）';
+}
+document.getElementById('vm-taps').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-scene]');
+  if (!b || b.disabled) return;
+  const sc = b.dataset.scene;
+  va.tapScene = va.tapScene === sc ? null : sc;
+  va.picking = false;
+  document.getElementById('vm-stage').classList.toggle('picking', !!va.tapScene);
+  if (va.tapScene) {
+    if (pxIsPractice()) pxShowVideo(true);
+    const v = document.getElementById('vm-video'), t = vaSceneTime(sc);
+    if (t !== null) { await vaSeek(v, t); vaDraw(); }
+  }
+  vaRenderTaps();
+});
+function vaSetHead(pt) {
+  const sc = va.tapScene;
+  if (!sc) return;
+  va.taps = va.taps || {};
+  va.taps[sc] = { x: pt.x, y: pt.y, t: document.getElementById('vm-video').currentTime };
+  va.tapScene = null;
+  document.getElementById('vm-stage').classList.remove('picking');
+  if (va.F.length && va.ph) { va.result = vaMeasureAll(); vaRecord(); vaRenderResult(); }
+  vaRenderTaps();
+  vaDraw();
+}
+// 結果が変わるたびに欄を直す（vaRenderResult のあと）
+const _vaRenderResult0 = vaRenderResult;
+vaRenderResult = function () { _vaRenderResult0(); vaRenderTaps(); };
+
+// ---- 練習カードと練習ノート ----
+const NOTE_KEY = 'swinglab_notes_v1';
+function noteLoad() { try { const a = JSON.parse(localStorage.getItem(NOTE_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function noteSaveAll(list) { try { localStorage.setItem(NOTE_KEY, JSON.stringify(list)); return true; } catch (e) { return false; } }
+let NOTE_TEMP = [];   // 保存できなかったカード（この画面を閉じるまで一覧に出して、画像で残せるようにする）
+function noteList() { return NOTE_TEMP.concat(noteLoad()); }
+function noteMsg(t) { document.getElementById('px-notes-msg').textContent = t || ''; }
+const NOTE_VIEW = { front: '正面の動画', back: '後方の動画', set: '正面＋後方', sim: 'シミュレーター' };
+function noteAgainst() { return typeof modelAgainstName === 'function' ? modelAgainstName() : '基準表'; }
+// 今の画面の状態から、カードのもとを集める
+function noteCollect() {
+  const view = va.set ? 'set' : (px.src === 'video' && va.result ? document.getElementById('vm-view').value : 'sim');
+  const dShot = (m) => m ? Math.round(m.carry) + ' y・' + describeShot(m).strike.replace(/（.*）/, '') : '';
+  const trj = trjNow();
+  const bad = trj.items.filter(x => x.status !== 'good');
+  const rank = px.rank || [];
+  const f = rank[Math.min(px.done || 0, Math.max(0, rank.length - 1))];
+  let findings, fix, drills = [], check = '';
+  if (f) {
+    findings = rank.slice(0, 3).map(pxFaultTitle);
+    const it = f.item ? EASY_ITEMS.find(e => e.key === f.item) : null;
+    fix = { title: pxFaultTitle(f), change: it ? it.label + '：' + easyLabel(f.item, f.from) + ' → ' + easyLabel(f.item, f.to) : '', before: dShot(f.prevM), after: dShot(f.m) };
+    const d = f.drill ? VA.DRILLS[f.drill] : null;
+    if (d) { drills = d.drills.slice(0, 3); check = d.check; }
+  } else if (bad.length) {
+    findings = bad.slice(0, 3).map(x => x.label + '（' + TRJ_WORD[x.status] + '）');
+    const w = bad.find(x => x.status === 'fix') || bad[0];
+    fix = { title: w.label, change: TRJ_HINT[w.key] || '', before: dShot(currentSim.metrics), after: '' };
+  } else {
+    findings = ['大きな崩れなし'];
+    fix = { title: '今の形を保つ', change: '', before: dShot(currentSim.metrics), after: '' };
+  }
+  let vals = {};
+  if (va.set) vals = va.set.vals;
+  else if (view !== 'sim' && va.result) vals = va.result.vals || {};
+  else trj.items.forEach(x => { vals[x.key] = x.val; });
+  const prev = noteLoad().find(n => n.view === view);
+  return { club: vaClubName(), view, findings, fix, drills, check, vals, prevVals: prev ? prev.vals : null, against: noteAgainst() };
+}
+function noteEsc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function pxRenderNotes() {
+  const L = noteList();
+  const box = document.getElementById('px-notes');
+  if (!L.length) { box.innerHTML = '<p class="px-muted">まだカードはありません。診断や「直して打つ」のあとに、上のボタンでカードにします。</p>'; return; }
+  box.innerHTML = L.map(c => {
+    const nDone = c.drills.filter(d => d.done).length;
+    return '<details class="px-note" data-id="' + noteEsc(c.id) + '"><summary><b>' + noteEsc(vaFmtDate(c.at)) + '</b>・' + noteEsc(c.club) + '・' + noteEsc(c.fix.title)
+      + ' <span class="px-muted">（ドリル ' + nDone + '/' + c.drills.length + '）</span></summary><div class="px-note-b">'
+      + '<div class="px-note-k">見つかったこと（' + noteEsc(NOTE_VIEW[c.view] || c.view) + '、比べた相手：' + noteEsc(c.against) + '）</div><ol>' + c.findings.map(x => '<li>' + noteEsc(x) + '</li>').join('') + '</ol>'
+      + '<div class="px-note-k">まず直す1つ</div><div><b>' + noteEsc(c.fix.title) + '</b>' + (c.fix.change ? '<br>' + noteEsc(c.fix.change) : '')
+      + (c.fix.before ? '<br>' + noteEsc(c.fix.before) + (c.fix.after ? ' → <b>' + noteEsc(c.fix.after) + '</b>' : '') : '') + '</div>'
+      + '<div class="px-note-k">練習（できたらチェック）</div>' + c.drills.map((d, i) => '<label><input type="checkbox" data-i="' + i + '"' + (d.done ? ' checked' : '') + '><span>' + noteEsc(d.text) + '</span></label>').join('')
+      + '<div class="px-note-k">合格の目安</div><div>' + noteEsc(c.check) + '</div>'
+      + '<div class="px-note-k">メモ</div><input type="text" class="px-note-memo" maxlength="120" value="' + noteEsc(c.memo) + '" placeholder="例：右足に乗る感じがわかった">'
+      + '<div class="px-row"><button type="button" data-act="png">画像で保存</button><button type="button" data-act="del">消す</button></div>'
+      + '</div></details>';
+  }).join('');
+}
+function noteUpdate(id, fn) {
+  const L = noteLoad(), c = L.find(x => x.id === id);
+  if (!c) return;
+  fn(c);
+  if (!noteSaveAll(L)) noteMsg('保存できませんでした。「画像で保存」か「ファイルに書き出す」で残してください。');
+}
+document.getElementById('px-make-card').addEventListener('click', () => {
+  const card = noteMake(noteCollect());
+  const ok = noteSaveAll(noteAdd(noteLoad(), card));
+  pxRenderNotes();
+  if (ok) noteMsg('練習カードにしました。下の一覧から開けます。');
+  else {
+    NOTE_TEMP = [card].concat(NOTE_TEMP);
+    pxRenderNotes();
+    noteMsg('保存できませんでした（この端末のブラウザに空きがないか、プライベートブラウズです）。カードを開いて「画像で保存」で残してください。');
+  }
+});
+document.getElementById('px-notes').addEventListener('change', (e) => {
+  const det = e.target.closest('.px-note'); if (!det) return;
+  if (e.target.type === 'checkbox') noteUpdate(det.dataset.id, (c) => { c.drills[+e.target.dataset.i].done = e.target.checked; });
+  if (e.target.classList.contains('px-note-memo')) noteUpdate(det.dataset.id, (c) => { c.memo = e.target.value.slice(0, 120); });
+});
+document.getElementById('px-notes').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const det = b.closest('.px-note'), c = noteList().find(x => x.id === det.dataset.id);
+  if (!c) return;
+  if (b.dataset.act === 'png') noteShare(c);
+  if (b.dataset.act === 'del') {
+    if (!confirm('このカードを消しますか？（元に戻せません）')) return;
+    NOTE_TEMP = NOTE_TEMP.filter(x => x.id !== c.id);
+    noteSaveAll(noteLoad().filter(x => x.id !== c.id)); pxRenderNotes();
+  }
+});
+// カードを1枚の画像にする（写真アプリに入れて、練習場で見る）
+function noteDrawPng(c) {
+  const W = 720, pad = 32, cv = document.createElement('canvas');
+  const g0 = cv.getContext('2d');
+  const lines = [];
+  const font = (sz, b) => (b ? 'bold ' : '') + sz + 'px "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif';
+  const wrap = (text, sz, b, col, indent) => {
+    g0.font = font(sz, b);
+    let cur = '';
+    for (const ch of String(text)) {
+      if (g0.measureText(cur + ch).width > W - pad * 2 - (indent || 0)) { lines.push({ t: cur, sz, b, col, x: pad + (indent || 0) }); cur = ''; }
+      cur += ch;
+    }
+    if (cur) lines.push({ t: cur, sz, b, col, x: pad + (indent || 0) });
+  };
+  const gap = (h) => lines.push({ gap: h });
+  wrap('練習カード', 30, true, '#0f172a');
+  wrap(vaFmtDate(c.at) + '・' + c.club + '・' + (NOTE_VIEW[c.view] || c.view) + '・比べた相手：' + c.against, 16, false, '#475569'); gap(10);
+  wrap('まず直す1つ', 16, true, '#1d4ed8');
+  wrap(c.fix.title, 24, true, '#0f172a');
+  if (c.fix.change) wrap(c.fix.change, 18, false, '#0f172a');
+  if (c.fix.before) wrap(c.fix.before + (c.fix.after ? ' → ' + c.fix.after : ''), 18, false, '#0f172a');
+  gap(10); wrap('練習', 16, true, '#1d4ed8');
+  c.drills.forEach((d, i) => wrap((d.done ? '[済] ' : '[　] ') + (i + 1) + '. ' + d.text, 18, false, '#0f172a', 0));
+  gap(10); wrap('合格の目安', 16, true, '#1d4ed8'); wrap(c.check, 18, false, '#0f172a');
+  gap(10); wrap('見つかったこと', 16, true, '#1d4ed8'); c.findings.forEach((x, i) => wrap((i + 1) + '. ' + x, 17, false, '#334155'));
+  if (c.memo) { gap(10); wrap('メモ', 16, true, '#1d4ed8'); wrap(c.memo, 17, false, '#334155'); }
+  gap(8); wrap('Golf 3D Swing Lab v6.0.0', 13, false, '#94a3b8');
+  const H = pad * 2 + lines.reduce((h, l) => h + (l.gap || l.sz * 1.5), 0);
+  cv.width = W; cv.height = Math.ceil(H);
+  const g = cv.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, cv.height);
+  g.fillStyle = '#1d4ed8'; g.fillRect(0, 0, 8, cv.height);
+  let y = pad;
+  g.textBaseline = 'top';
+  for (const l of lines) {
+    if (l.gap) { y += l.gap; continue; }
+    g.font = font(l.sz, l.b); g.fillStyle = l.col; g.fillText(l.t, l.x, y); y += l.sz * 1.5;
+  }
+  return new Promise((res) => cv.toBlob((b) => res(b), 'image/png'));
+}
+async function noteShare(c) {
+  const blob = await noteDrawPng(c);
+  if (!blob) { noteMsg('画像を作れませんでした。'); return; }
+  const name = '練習カード_' + String(c.at).slice(0, 10) + '.png';
+  try {
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: '練習カード' }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+// まとめて書き出す・読み込む（練習ノート・基準表の変更・お手本・自分のベスト・セット）
+function noteAllNow() {
+  const j = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
+  return { notes: noteLoad(), std: STD_STATE, models: j('swinglab_models_v1', []), best: j('swinglab_best_v1', {}), sets: setLoad() };
+}
+document.getElementById('px-notes-export').addEventListener('click', () => {
+  const blob = new Blob([noteExport(noteAllNow())], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'swinglab_練習ノート_' + stdToday() + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+document.getElementById('px-notes-import-btn').addEventListener('click', () => document.getElementById('px-notes-import').click());
+document.getElementById('px-notes-import').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const r = noteImport(await f.text(), noteAllNow());
+  if (!r.ok) { noteMsg(r.msg); return; }
+  let ok = noteSaveAll(r.all.notes);
+  STD_STATE = r.all.std; ok = stdSave() && ok;
+  try { localStorage.setItem('swinglab_models_v1', JSON.stringify(r.all.models)); localStorage.setItem('swinglab_best_v1', JSON.stringify(r.all.best)); } catch (err) { ok = false; }
+  ok = setSave(r.all.sets) && ok;
+  noteMsg(ok ? r.msg : '読み込みましたが、この端末に保存できませんでした。');
+  pxRenderNotes(); stdRenderTab(); setRenderBox();
+  if (typeof modelRender === 'function') modelRender();
+  updateUI();
+});
+pxRenderNotes();
+
+// ---- 正面と後方の1セット ----
+// 項目の名前・単位・基準表の key（判定に使う）
+const SET_LABEL = {
+  headMove: ['頭の動き（左右）', 'cm', 'head_move'], hdTop: ['頭の左右（トップ）', 'cm'], hdImp: ['頭の左右（インパクト）', 'cm'],
+  finRatio: ['体重移動（フィニッシュの腰の位置）', ''], bend: ['トップでのリード腕の曲がり', '°'], ballDiff: ['ボール位置（標準との差）', 'cm'],
+  lagP6: ['ため（ダウン・腰の高さ）', '°'], lagKeep: ['ためが残っている割合', '', 'lag_keep'], shaftLeanP7: ['インパクトのシャフトの傾き', '°'],
+  hubLR: ['支点の左右（+ が目標側）', 'cm'], tA: ['アドレスの前傾', '°'], dT: ['前傾キープ（インパクトでの変化）', '°'],
+  hipFwd: ['腰の前への出', 'cm', 'early_ext'], headUp: ['頭の上下', 'cm'], dh: ['手元の高さ（標準との差）', 'cm'],
+  planeP6: ['スイング面（ダウン・腰の高さのヘッド）', 'cm', 'plane_dev'], handPath: ['手元の通り道', 'cm'], hubFB: ['支点の前後', 'cm', 'hub_move'],
+  tempo: ['テンポ（バック : ダウン）', ': 1', 'tempo'], hubUD: ['支点の上下', 'cm', 'hub_move']
+};
+const SET_KEY = 'swinglab_sets_v1';
+function setLoad() { try { const a = JSON.parse(localStorage.getItem(SET_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function setSave(list) { try { localStorage.setItem(SET_KEY, JSON.stringify(list.slice(-50))); return true; } catch (e) { return false; } }
+function setRenderBox() {
+  const hist = vaLoadHist();
+  const fs_ = document.getElementById('vm-set-front'), bs = document.getElementById('vm-set-back');
+  const opt = (r) => '<option value="' + r.id + '">' + vaFmtDate(r.at) + '・' + stdEsc(r.club) + (r.file ? '・' + stdEsc(r.file) : '') + '</option>';
+  const L = hist.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  fs_.innerHTML = '<option value="">（なし）</option>' + L.filter(r => r.view === 'front').map(opt).join('');
+  bs.innerHTML = '<option value="">（なし）</option>' + L.filter(r => r.view === 'back').map(opt).join('');
+  const c = setCandidates(hist)[0];
+  if (c) { fs_.value = c.front.id; bs.value = c.back.id; }
+  document.getElementById('vm-set-go').disabled = !L.length;
+  if (!va.set) document.getElementById('vm-set-out').innerHTML = '';
+}
+document.getElementById('vm-set-go').addEventListener('click', () => {
+  const hist = vaLoadHist();
+  const f = hist.find(r => r.id === document.getElementById('vm-set-front').value) || null;
+  const b = hist.find(r => r.id === document.getElementById('vm-set-back').value) || null;
+  const out = document.getElementById('vm-set-out');
+  if (!f && !b) { out.innerHTML = '<div class="vm-note2">正面か後方の記録を選んでください。</div>'; return; }
+  const m = setMerge(f, b, { heightCm: state.height, table: stdTable() });
+  const W = { front: '正面', back: '後方' };
+  const fmt = (v, u) => (Math.abs(v) < 10 && !Number.isInteger(v) ? (Math.round(v * 10) / 10).toFixed(1) : String(Math.round(v))) + (u ? (u === ': 1' ? ' : 1' : ' ' + u) : '');
+  const mark = (key, v) => { const L = SET_LABEL[key]; if (!L || !L[2]) return '<span class="vm-na">参考</span>'; const j = stdJudge(stdGet(L[2], null, stdTable()), v, state.height); return j === 'good' ? '<span class="vm-ok">良い</span>' : '<span class="vm-ng">要チェック</span>'; };
+  out.innerHTML = '<div class="vm-tablewrap"><table class="vm-table"><tbody>' + m.rows.map(r => {
+    const L = SET_LABEL[r.key] || [r.key, ''];
+    return '<tr><td>' + L[0] + '<span class="vm-set-from">' + W[r.from] + '</span>'
+      + (r.spread ? '<div class="vm-set-spread">ばらつき：正面 ' + fmt(r.both.front, L[1]) + '／後方 ' + fmt(r.both.back, L[1]) + '（打つたびに揺れています）</div>'
+        : (r.both ? '<div class="vm-note2">両方で確認（正面 ' + fmt(r.both.front, L[1]) + '／後方 ' + fmt(r.both.back, L[1]) + '）</div>' : ''))
+      + '</td><td class="vm-val">' + fmt(r.val, L[1]) + '</td><td>' + mark(r.key, r.val) + '</td></tr>';
+  }).join('') + '</tbody></table></div>'
+    + '<div class="vm-note2">正面と後方は別のスイングなので、同じ項目でも値は少し違います。項目ごとに、よく見える向きの値を使っています。</div>';
+  va.set = { id: 'set' + Date.now(), at: new Date().toISOString(), frontId: f ? f.id : null, backId: b ? b.id : null, club: (f || b).club, vals: m.vals, rows: m.rows };
+  const list = setLoad().filter(x => !(x.frontId === va.set.frontId && x.backId === va.set.backId));
+  list.push({ id: va.set.id, at: va.set.at, frontId: va.set.frontId, backId: va.set.backId, club: va.set.club, vals: va.set.vals });
+  if (!setSave(list)) out.insertAdjacentHTML('beforeend', '<div class="vm-set-spread">この端末に保存できませんでした。</div>');
+});
+setRenderBox();
+const _vaRenderResult1 = vaRenderResult;
+vaRenderResult = function () { _vaRenderResult1(); setRenderBox(); };
+
+// ---- お手本と自分のベスト ----
+const MODEL_KEY = 'swinglab_models_v1', BEST_KEY = 'swinglab_best_v1', MODEL_SEL_KEY = 'swinglab_model_sel_v1';
+function modelJ(k, d) { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+function modelPut(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function modelList() { const a = modelJ(MODEL_KEY, []); return Array.isArray(a) ? a : []; }
+function modelSelected() { let id = ''; try { id = localStorage.getItem(MODEL_SEL_KEY) || ''; } catch (e) { /* なし */ } return modelList().find(m => m.id === id) || null; }
+function modelAgainstName() { const m = modelSelected(); return m ? m.name : '基準表'; }
+function modelRender() {
+  const sel = document.getElementById('vm-model-sel'), cur = modelSelected();
+  sel.innerHTML = '<option value="">基準表（公開データ）</option>' + modelList().map(m => '<option value="' + noteEsc(m.id) + '">' + noteEsc(m.name) + '（' + m.heightCm + ' cm・' + [m.front ? '正面' : '', m.back ? '後方' : ''].filter(Boolean).join('／') + '）</option>').join('');
+  sel.value = cur ? cur.id : '';
+  const out = document.getElementById('vm-model-out');
+  const view = document.getElementById('vm-view').value;
+  const vals = va.result && va.result.vals;
+  if (!vals) { out.innerHTML = ''; return; }
+  const best = modelJ(BEST_KEY, {})[view];
+  const fmt = (v) => v === null || v === undefined ? '—' : (Math.abs(v) < 10 && !Number.isInteger(v) ? (Math.round(v * 10) / 10).toFixed(1) : String(Math.round(v)));
+  const rowsM = cur ? modelCompare(vals, cur, state.height, view) : [];
+  const rowsB = best ? modelCompare(vals, { heightCm: state.height, [view]: best.vals }, state.height, view) : [];
+  const keys = [...new Set(rowsM.concat(rowsB).map(r => r.key))].filter(k => SET_LABEL[k]);
+  if (!keys.length) { out.innerHTML = cur || best ? '<div class="vm-note2">比べられる項目がありません（向きが違うか、お手本にこの向きの値がありません）。</div>' : '<div class="vm-note2">お手本を選ぶか、自分のベストを決めると、ここで比べられます。</div>'; return; }
+  const cell = (rows, k) => { const r = rows.find(x => x.key === k); return r && r.theirs !== null ? fmt(r.theirs) + ' <span class="px-muted">（差 ' + (r.diff >= 0 ? '+' : '') + fmt(r.diff) + '）</span>' : '—'; };
+  out.innerHTML = '<div class="vm-tablewrap"><table class="vm-table"><thead><tr><th>項目</th><th>今回</th>' + (cur ? '<th>' + noteEsc(cur.name) + '</th>' : '') + (best ? '<th>自分のベスト</th>' : '') + '</tr></thead><tbody>'
+    + keys.map(k => '<tr><td>' + SET_LABEL[k][0] + '</td><td class="vm-val">' + fmt(vals[k]) + '</td>' + (cur ? '<td>' + cell(rowsM, k) + '</td>' : '') + (best ? '<td>' + cell(rowsB, k) + '</td>' : '') + '</tr>').join('')
+    + '</tbody></table></div><div class="vm-note2">長さ（cm）は、お手本の身長からあなたの身長（' + state.height.toFixed(0) + ' cm）に割り戻して比べています。まずは自分のベストに、最後はお手本に近づけるのが目標です。</div>';
+}
+document.getElementById('vm-model-sel').addEventListener('change', (e) => { try { localStorage.setItem(MODEL_SEL_KEY, e.target.value); } catch (err) { /* なし */ } modelRender(); });
+document.getElementById('vm-model-add').addEventListener('click', () => {
+  const out = document.getElementById('vm-model-out');
+  if (!va.result || !va.result.vals) { out.innerHTML = '<div class="vm-note2">先にお手本の動画を読み取ってください。</div>'; return; }
+  const name = document.getElementById('vm-model-name').value.trim() || 'お手本';
+  const h = parseFloat(document.getElementById('vm-model-h').value);
+  const L = modelUpsert(modelList(), { name, heightCm: Number.isFinite(h) && h >= 130 && h <= 210 ? h : null, view: document.getElementById('vm-view').value, vals: va.result.vals });
+  if (!modelPut(MODEL_KEY, L)) { out.innerHTML = '<div class="vm-set-spread">この端末に保存できませんでした。</div>'; return; }
+  modelRender();
+  out.insertAdjacentHTML('afterbegin', '<div class="vm-note2">「' + noteEsc(name) + '」を登録しました。「比べる相手」で選べます。</div>');
+});
+document.getElementById('vm-best-set').addEventListener('click', () => {
+  if (!va.result || !va.result.vals) { document.getElementById('vm-model-out').innerHTML = '<div class="vm-note2">先に動画を読み取ってください。</div>'; return; }
+  const b = modelJ(BEST_KEY, {});
+  b[document.getElementById('vm-view').value] = { at: new Date().toISOString(), vals: va.result.vals };
+  if (!modelPut(BEST_KEY, b)) { document.getElementById('vm-model-out').innerHTML = '<div class="vm-set-spread">この端末に保存できませんでした。</div>'; return; }
+  modelRender();
+});
+modelRender();
+const _vaRenderResult2 = vaRenderResult;
+vaRenderResult = function () { _vaRenderResult2(); modelRender(); };
+
+// ---- 軌道の点検（ステップ2）・基準の軌道・インパクト拡大 ----
+const TRJ_REF_CACHE = new Map();
+// その番手で、かんたん設定がすべて標準のときのスイング
+function trjRefSim() {
+  const e = Object.assign({}, EASY_DEFAULT, { tee: teeKeyFor(stdTeeFor(state)) });
+  const p = Object.assign({}, state, easyToParams(e, state));
+  const key = JSON.stringify(p);
+  if (!TRJ_REF_CACHE.has(key)) {
+    if (TRJ_REF_CACHE.size > 30) TRJ_REF_CACHE.clear();
+    TRJ_REF_CACHE.set(key, runPhysicsSimulation(p));
+  }
+  return TRJ_REF_CACHE.get(key);
+}
+function trjNow(sim) {
+  return trjAnalyze(sim || currentSim, { club: document.getElementById('club-preset').value, heightCm: state.height, ballX: BALL_X, table: stdTable() });
+}
+const TRJ_HINT = {
+  plane_dev: 'シミュレーターは1枚の面の上で振るため、ずれは支点が動いた分だけ出ます。本当の面のずれは、後方の動画でヘッドに印をつけると見られます。',
+  impact_path: 'シミュレーターの軌道はなめらかな弧になります。本当のゆがみは動画で見ます。',
+  lowpoint: '直す手がかり（かんたん）：ボール位置・体重移動・ハンドファースト',
+  release: '直す手がかり（かんたん）：リリース',
+  hub_move: '直す手がかり（かんたん）：前傾キープ・頭の動き・体重移動',
+  smooth: '直す手がかり（かんたん）：リリース・振る力'
+};
+const TRJ_WORD = { good: '良い', warn: '注意', fix: '直す' };
+function pxRenderTrj() {
+  const box = document.getElementById('px-trj');
+  if (!box) return;
+  const r = trjNow();
+  const fmt = (v) => (typeof v === 'number' ? (v > 0 && !Number.isInteger(v) ? v.toFixed(1) : String(v)) : v);
+  box.innerHTML = '<div class="px-trj-h"><span>軌道の点検（インパクト前後）</span><span class="px-trj-b ' + r.worst + '">' + TRJ_WORD[r.worst] + '</span></div>'
+    + r.items.map(it => '<div class="px-trj-row" data-key="' + it.key + '" data-status="' + it.status + '"><span>' + it.label + '</span>'
+      + '<span class="px-trj-v">' + (it.key === 'release' ? 'ため ' + it.lag + '°→' + it.lagLate + '°' : (it.val > 0 && it.key !== 'smooth' ? '+' : '') + fmt(it.val) + ' ' + it.unit) + '</span>'
+      + '<span class="px-trj-b ' + it.status + '">' + TRJ_WORD[it.status] + '</span>'
+      + '<span class="px-trj-sub">基準 ' + it.guide + (it.sure === '弱' ? '（目安・出典が弱い）' : '') + (it.note ? '。' + it.note : '') + (it.status !== 'good' || it.key === 'plane_dev' || it.key === 'impact_path' ? '<br>' + (TRJ_HINT[it.key] || '') : '') + '</span></div>').join('')
+    + '<div class="px-trj-zoom"><figure><canvas id="px-trj-top" width="300" height="200"></canvas><figcaption>上から（ボールの前後 30 cm）</figcaption></figure>'
+    + '<figure><canvas id="px-trj-side" width="300" height="200"></canvas><figcaption>後ろから（ボールの前後 30 cm）</figcaption></figure></div>'
+    + '<div class="px-muted" style="font-size:11px;margin-top:4px">青が今の軌道、黄色が基準の軌道（かんたん設定がすべて標準のとき）、白い丸がボール、赤い印が最下点。基準の出典は研究モードの「基準表」にあります。</div>';
+  trjDrawZoom(document.getElementById('px-trj-top'), 'top');
+  trjDrawZoom(document.getElementById('px-trj-side'), 'side');
+}
+// インパクト拡大：top＝上から（横 x、縦 z）、side＝後ろから（横 z、縦 y）
+function trjDrawZoom(c, mode) {
+  const g = c.getContext('2d'), W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H);
+  const now = currentSim, ref = trjRefSim();
+  const pick = (sim) => sim.frames.filter(f => f.phase === 'down' && Math.abs(f.headPos.x - BALL_X) <= 0.3 && f.t <= sim.impactFrame.t + 0.08 && f.t >= sim.impactFrame.t - 0.08);
+  const A = pick(now), B = pick(ref);
+  const all = A.concat(B);
+  if (!all.length) return;
+  const hx = (f) => mode === 'top' ? f.headPos.x : f.headPos.z;
+  const hy = (f) => mode === 'top' ? f.headPos.z : f.headPos.y;
+  let x0, x1, y0, y1;
+  if (mode === 'top') { x0 = BALL_X - 0.3; x1 = BALL_X + 0.3; }
+  else { x0 = Math.min(...all.map(hx)); x1 = Math.max(...all.map(hx)); }
+  y0 = Math.min(...all.map(hy)); y1 = Math.max(...all.map(hy));
+  if (mode === 'side') y0 = Math.min(y0, 0);
+  const span = Math.max(x1 - x0, (y1 - y0) * W / H, mode === 'top' ? 0.6 : 0.36), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const k = (W - 24) / span;
+  const sx = (v) => W / 2 + (v - cx) * k * (mode === 'side' && state.handedness === 'Left' ? -1 : 1);
+  const sy = (v) => H / 2 - (v - cy) * k;
+  if (mode === 'side') { g.strokeStyle = '#334155'; g.beginPath(); g.moveTo(0, sy(0)); g.lineTo(W, sy(0)); g.stroke(); }
+  const line = (L, col, w) => { if (L.length < 2) return; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); L.forEach((f, i) => { const X = sx(hx(f)), Y = sy(hy(f)); if (i) g.lineTo(X, Y); else g.moveTo(X, Y); }); g.stroke(); };
+  line(B, 'rgba(250, 204, 21, 0.75)', 2);
+  line(A, '#38bdf8', 2.5);
+  // ボール（top：x=BALL_X, z=ボールの z。side：インパクトのヘッドの z の所）
+  const bz = now.impactFrame.headPos.z;
+  const bx = mode === 'top' ? sx(BALL_X) : sx(bz), by = mode === 'top' ? sy(bz) : sy(0.0214);
+  g.strokeStyle = '#f8fafc'; g.lineWidth = 1.5; g.beginPath(); g.arc(bx, by, Math.max(3, 0.0214 * k), 0, Math.PI * 2); g.stroke();
+  // 最下点
+  const lp = now.lowPointFrame;
+  if (lp && Math.abs(lp.headPos.x - BALL_X) <= 0.3) { g.fillStyle = '#ef4444'; g.beginPath(); g.arc(mode === 'top' ? sx(lp.headPos.x) : sx(lp.headPos.z), mode === 'top' ? sy(lp.headPos.z) : sy(lp.headPos.y), 3.5, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#94a3b8'; g.font = '11px sans-serif';
+  if (mode === 'top') { g.fillText('目標 →', W - 48, 14); }
+}
+PX_AFTER.push(pxRenderTrj);
+// 3D：基準の軌道（黄色のうすい線）と、「直す」の所の赤い印（研究モードでも出す）
+function trjAddLines() {
+  if (typeof linesGroup === 'undefined' || !currentSim) return;
+  const ref = trjRefSim();
+  const pts = ref.frames.map(f => new THREE.Vector3(f.headPos.x, f.headPos.y, f.headPos.z));
+  const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.55 }));
+  ln.userData.trjRef = true;
+  linesGroup.add(ln);
+  const r = trjNow();
+  const red = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const mark = (p) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 10), red); m.position.set(p.x, p.y, p.z); m.userData.trjFix = true; linesGroup.add(m); };
+  const rel = r.items.find(x => x.key === 'release');
+  if (rel && rel.status === 'fix') {
+    const down = currentSim.frames.filter(f => f.phase === 'down');
+    const pk = down.reduce((a, f) => (f.t <= currentSim.impactFrame.t + 0.03 && f.speed > a.speed) ? f : a, down[0]);
+    mark(pk.headPos);
+  }
+  const lpI = r.items.find(x => x.key === 'lowpoint');
+  if (lpI && lpI.status === 'fix') mark(currentSim.lowPointFrame.headPos);
+}
+PX_AFTER.push(trjAddLines);
+
+// ---- 基準表：保存・表示・編集 ----
+let STD_STATE = { changes: {}, log: [] };
+try { const raw = JSON.parse(localStorage.getItem('swinglab_std_v1') || 'null'); if (raw && raw.changes && Array.isArray(raw.log)) STD_STATE = raw; } catch (e) { /* 読めないときははじめの値 */ }
+function stdTable() { return stdMerge(STD_DEFAULT, STD_STATE.changes); }
+function stdSave() { try { localStorage.setItem('swinglab_std_v1', JSON.stringify(STD_STATE)); return true; } catch (e) { return false; } }
+function stdToday() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function stdSetValue(key, patch, why) {
+  STD_STATE = stdApplyChange(STD_STATE, key, patch, stdToday(), why || '画面で変更');
+  const saved = stdSave();
+  stdRenderTab();
+  document.getElementById('std-msg').textContent = saved ? '' : '保存できませんでした（この画面を閉じると元に戻ります）。ファイルに書き出してください。';
+  if (typeof updateUI === 'function') updateUI();
+}
+function stdEsc(t) { return String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function stdRenderTab() {
+  const tb = document.querySelector('#std-table tbody');
+  if (!tb) return;
+  const T = stdTable();
+  const num = (it, w, i) => '<input type="number" step="any" data-k="' + it.key + '" data-w="' + w + '" data-i="' + i + '" value="' + it[w][i] + '" aria-label="' + stdEsc(it.label) + '">';
+  tb.innerHTML = T.map(it => '<tr><td>' + stdEsc(it.label) + (it.kind === 'length' ? '<span class="std-src">（身長 ' + (it.refH || 175) + ' cm のとき）</span>' : '') + '</td>'
+    + '<td>' + num(it, 'good', 0) + '〜' + num(it, 'good', 1) + ' ' + stdEsc(it.unit) + '</td>'
+    + '<td>' + num(it, 'warn', 0) + '〜' + num(it, 'warn', 1) + '</td>'
+    + '<td>' + it.sure + (it.sure === '弱' ? '<span class="std-weak">目安（出典が弱い）</span>' : '') + '</td>'
+    + '<td class="std-src">' + stdEsc(it.note) + '<br>' + stdEsc(it.source) + '（' + it.date + '）</td></tr>').join('');
+  const log = document.getElementById('std-log');
+  log.innerHTML = STD_STATE.log.length ? STD_STATE.log.map(l => '<li>' + l.date + '：' + stdEsc((T.find(x => x.key === l.key) || {}).label || l.key) + ' '
+    + stdEsc(JSON.stringify(l.from)) + ' → ' + stdEsc(JSON.stringify(l.to)) + (l.why ? '（' + stdEsc(l.why) + '）' : '') + '</li>').join('') : '';
+  if (!STD_STATE.log.length) log.innerHTML = '';
+}
+document.querySelector('#std-table tbody').addEventListener('change', (e) => {
+  const t = e.target; if (!t.dataset || !t.dataset.k) return;
+  const v = parseFloat(t.value); if (!Number.isFinite(v)) { stdRenderTab(); return; }
+  const it = stdTable().find(x => x.key === t.dataset.k);
+  const arr = it[t.dataset.w].slice(); arr[+t.dataset.i] = v;
+  if (arr[0] > arr[1]) { document.getElementById('std-msg').textContent = '左の値は右の値より小さくしてください。'; stdRenderTab(); return; }
+  stdSetValue(it.key, { [t.dataset.w]: arr });
+});
+document.getElementById('std-export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ app: 'swinglab-std', v: 1, state: STD_STATE }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'swinglab_基準表_' + stdToday() + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+document.getElementById('std-import-btn').addEventListener('click', () => document.getElementById('std-import').click());
+document.getElementById('std-import').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || d.app !== 'swinglab-std' || !d.state || typeof d.state.changes !== 'object' || !Array.isArray(d.state.log)) throw new Error('形が違う');
+    STD_STATE = { changes: d.state.changes, log: d.state.log };
+    stdSave(); stdRenderTab(); if (typeof updateUI === 'function') updateUI();
+    document.getElementById('std-msg').textContent = '読み込みました。';
+  } catch (err) { document.getElementById('std-msg').textContent = '読み込めませんでした（基準表のファイルではないか、こわれています）。'; }
+});
+document.getElementById('std-reset').addEventListener('click', () => {
+  if (!confirm('基準表をはじめの値に戻しますか？（変更の記録も消えます）')) return;
+  STD_STATE = { changes: {}, log: [] }; stdSave(); stdRenderTab(); if (typeof updateUI === 'function') updateUI();
+});
+stdRenderTab();
+// ページ全体は拡大させない（iPhone のピンチ。ダブルタップは CSS の touch-action で止める）
+['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
 vaInit();
 setUiMode(document.body.classList.contains('mode-research') ? 'research' : 'practice');
 </script>
