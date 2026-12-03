@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f172a" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Swing Lab" />
-<title>Golf 3D Swing Lab v6.0.3 (Human-Range Physics & Inverse Swing Consultant)</title>
+<title>Golf 3D Swing Lab v6.1.0 (Human-Range Physics & Inverse Swing Consultant)</title>
 <style>
   :root {
     --bg-dark: #0f172a;
@@ -596,6 +596,10 @@
   .px-trj-zoom figure { margin: 0; }
   .px-trj-zoom canvas { width: 100%; height: auto; background: #0b1220; border-radius: 6px; display: block; }
   .px-trj-zoom figcaption { font-size: 11px; color: var(--text-muted); text-align: center; }
+  /* Claude に相談 */
+  .px-consult { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 6px; }
+  .px-consult textarea { width: 100%; box-sizing: border-box; background: var(--bg-dark, #0f172a); color: inherit; border: 1px solid var(--border); border-radius: 6px; padding: 6px; font: inherit; font-size: 13px; }
+  #px-consult-text { margin-top: 6px; font-size: 12px; }
   /* 練習ノート */
   .px-notes-h { font-weight: 700; font-size: 13px; margin: 12px 0 4px; }
   .px-notes-msg { font-size: 12px; color: var(--warning); min-height: 1em; }
@@ -678,7 +682,7 @@
   <!-- 1. トップコントロールバー -->
   <header>
     <div class="header-group">
-      <span class="app-title">SWING LAB <span class="ver">v6.0.3</span></span>
+      <span class="app-title">SWING LAB <span class="ver">v6.1.0</span></span>
       <select id="preset-select" class="research-only" title="実験プリセット">
         <option value="baseline">基準ショット（支点固定・標準）</option>
         <option value="chaos">実験①-B：支点ズレ（カオス軌道）</option>
@@ -779,6 +783,17 @@
       <button class="px-step-h" type="button"><span class="px-num">2</span><span class="px-ttl">何が起きているか</span><span class="px-sum"></span></button>
       <div class="px-step-b">
         <div id="px-what"></div>
+        <div class="px-consult">
+          <div class="px-notes-h">Claude に相談する</div>
+          <p class="px-muted" style="font-size:11.5px">この結果を相談用の文章にしてコピーします。Claude のアプリに貼りつけて送ってください。送るのは数値と診断の結果だけで、動画は入りません。</p>
+          <textarea id="px-consult-q" rows="2" maxlength="300" placeholder="聞きたいこと（空でもOK。例：腰が前に出るのを止めるコツは？）"></textarea>
+          <div class="px-row">
+            <button type="button" class="primary" id="px-consult-btn">相談用にコピー</button>
+            <a class="px-btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude を開く</a>
+          </div>
+          <div id="px-consult-msg" class="px-notes-msg" aria-live="polite"></div>
+          <textarea id="px-consult-text" rows="8" readonly hidden></textarea>
+        </div>
       </div>
     </section>
     <section class="px-step" id="px-step-3">
@@ -1551,6 +1566,49 @@ function modelUpsert(list, m) {
   return L;
 }
 // ---- MODEL-PURE-END
+// ---- CONSULT-PURE-BEGIN（Claude に相談するための文章：画面に関係しない計算）
+// c = { app, club, hand, heightCm, view, shot: {carry, strike, dir, hs}, rows, trj, fix, drills, check, against, compare, prev, question }
+// 動画そのもの・ファイル名・名前は入れない（入れる欄を作らない）
+function consultText(c) {
+  const s = (v) => (v === undefined || v === null || (typeof v === 'number' && !Number.isFinite(v))) ? '' : String(v);
+  const L = [];
+  const VIEW = { front: '正面の動画', back: '後方の動画', set: '正面＋後方の動画', sim: 'シミュレーター（動画なし）' };
+  L.push('ゴルフスイングの相談です。スイング解析アプリ（' + s(c.app) + '）の結果を貼ります。数値は1台のカメラの映像から測った目安です。');
+  L.push('');
+  L.push('【わたし】' + (c.hand === 'Left' ? '左打ち' : '右打ち') + '・身長 ' + s(c.heightCm) + ' cm・番手 ' + s(c.club) + '・結果のもと ' + (VIEW[c.view] || s(c.view)));
+  if (c.shot) L.push('【シミュレーターの球】キャリー ' + Math.round(+c.shot.carry || 0) + ' y・' + s(c.shot.strike) + '・' + s(c.shot.dir) + (Number.isFinite(c.shot.hs) ? '・ヘッドスピード ' + c.shot.hs.toFixed(1) + ' m/s' : ''));
+  const judge = (ok) => ok === true ? '良い' : ok === false ? '要チェック' : '参考';
+  if (c.rows && c.rows.length) {
+    L.push(''); L.push('【動画から読み取った数値】（あなた／目安／判定）');
+    for (const r of c.rows.slice(0, 20)) L.push('- ' + s(r.label) + '：' + s(r.value) + '／' + (s(r.guide) || '—') + '／' + judge(r.ok) + (r.note ? '（' + s(r.note) + '）' : ''));
+  }
+  const W = { warn: '注意', fix: '直す' };
+  const bad = (c.trj || []).filter(x => x.status === 'warn' || x.status === 'fix');
+  if (bad.length) {
+    L.push(''); L.push('【ヘッドの軌道の点検で気になる所】（プロ・トップアマの公開データとの比べ）');
+    for (const x of bad) L.push('- ' + s(x.label) + '：' + s(x.val) + ' ' + s(x.unit) + '（基準 ' + s(x.guide) + '）＝' + W[x.status] + (x.note ? '。' + s(x.note) : ''));
+  }
+  if (c.fix && c.fix.title) {
+    L.push(''); L.push('【アプリが出した「まず直す1つ」】' + s(c.fix.title));
+    if (c.fix.change) L.push('- 直し方：' + s(c.fix.change));
+    if (c.fix.before) L.push('- シミュレーターでの効果：' + s(c.fix.before) + (c.fix.after ? ' → ' + s(c.fix.after) : ''));
+  }
+  if (c.drills && c.drills.length) { L.push('- 練習ドリル：' + c.drills.map(s).join('／')); }
+  if (c.check) L.push('- 合格の目安：' + s(c.check));
+  if (c.compare && c.compare.length) {
+    L.push(''); L.push('【' + (s(c.against) || 'お手本') + 'との比べ】（わたし／お手本、長さは身長で割り戻し済み）');
+    for (const r of c.compare.slice(0, 12)) L.push('- ' + s(r.label) + '：' + s(r.mine) + '／' + s(r.theirs));
+  }
+  if (c.prev && c.prev.length) {
+    L.push(''); L.push('【前回との比べ】（前回 → 今回）');
+    for (const r of c.prev.slice(0, 12)) L.push('- ' + s(r.label) + '：' + s(r.before) + ' → ' + s(r.now));
+  }
+  L.push('');
+  L.push('【質問】' + (s(c.question).trim() || 'この結果から、いちばん優先して直すべきことと、その理由、練習場でできる具体的な練習方法を教えてください。'));
+  L.push('（答えは、ゴルフ初心者にもわかる言葉で、短めにお願いします）');
+  return L.join(String.fromCharCode(10));
+}
+// ---- CONSULT-PURE-END
   </script>
 
   <!-- Three.js & OrbitControls (CDN UMD版) -->
@@ -4066,7 +4124,7 @@ VA.DRILLS = {
     drills: ['壁ドリル：お尻を壁に軽くつけて構え、ハーフスイングで素振り。インパクトでは目標側のお尻が壁に触れたままになるように回ります。',
              'イスドリル：お尻のすぐ後ろにイスの背を置いて素振り。ダウンスイングでお尻がイスから離れたら、腰が前に出ているサインです。',
              'ボディターン：クラブを胸の前で抱えて前傾し、前傾の角度を変えずに左右へ体を回します。'],
-    check: '後方から撮って、「腰の前への出」が 5 cm 以内、「前傾キープ」が ±5° 以内になれば合格。' },
+    check: '後方から撮って、「腰の前への出」と「前傾キープ」が「良い」になれば合格（目安は基準表の値）。' },
   spine_up: { title: '前傾キープ（上体が起き上がる）',
     drills: ['ボディターン：クラブを胸の前で抱えて前傾し、前傾の角度を変えずに左右へ体を回します。',
              '胸を下に向けたまま打つ：インパクトで胸がボールを見ているつもりで、ハーフスイングから練習します。'],
@@ -5507,7 +5565,7 @@ function pxRenderNotes() {
       + '<div class="px-note-k">練習（できたらチェック）</div>' + c.drills.map((d, i) => '<label><input type="checkbox" data-i="' + i + '"' + (d.done ? ' checked' : '') + '><span>' + noteEsc(d.text) + '</span></label>').join('')
       + '<div class="px-note-k">合格の目安</div><div>' + noteEsc(c.check) + '</div>'
       + '<div class="px-note-k">メモ</div><input type="text" class="px-note-memo" maxlength="120" value="' + noteEsc(c.memo) + '" placeholder="例：右足に乗る感じがわかった">'
-      + '<div class="px-row"><button type="button" data-act="png">画像で保存</button><button type="button" data-act="del">消す</button></div>'
+      + '<div class="px-row"><button type="button" data-act="png">画像で保存</button><button type="button" data-act="consult">相談用にコピー</button><button type="button" data-act="del">消す</button></div>'
       + '</div></details>';
   }).join('');
 }
@@ -5538,6 +5596,7 @@ document.getElementById('px-notes').addEventListener('click', (e) => {
   const det = b.closest('.px-note'), c = noteList().find(x => x.id === det.dataset.id);
   if (!c) return;
   if (b.dataset.act === 'png') noteShare(c);
+  if (b.dataset.act === 'consult') { const box = document.getElementById('px-consult-text'); consultCopy(consultFromCard(c), document.getElementById('px-notes-msg'), box); if (!box.hidden) box.scrollIntoView({ block: 'center' }); }
   if (b.dataset.act === 'del') {
     if (!confirm('このカードを消しますか？（元に戻せません）')) return;
     NOTE_TEMP = NOTE_TEMP.filter(x => x.id !== c.id);
@@ -5622,6 +5681,49 @@ document.getElementById('px-notes-import').addEventListener('change', async (e) 
   updateUI();
 });
 pxRenderNotes();
+
+// ---- Claude に相談（文章をコピーして、Claude のアプリに貼る） ----
+// 今の画面の状態から、相談用の文章のもとを集める
+function consultCollect(question) {
+  const n = noteCollect();
+  const m = currentSim.metrics, d = describeShot(m);
+  const view = n.view;
+  const rows = (view !== 'sim' && va.result && va.result.rows) ? va.result.rows.filter(r => r.value !== '未入力') : [];
+  const trj = trjNow().items.map(x => ({ label: x.label, val: x.key === 'release' ? 'ため ' + x.lag + '°→' + x.lagLate + '°・一番速い時刻 ' + x.peakMs + ' ms' : x.val, unit: x.key === 'release' ? '' : x.unit, guide: x.guide, status: x.status, note: x.key === 'release' ? '' : x.note }));
+  const fmt = (v) => Number.isFinite(v) ? (Math.abs(v) < 10 && !Number.isInteger(v) ? (Math.round(v * 10) / 10).toFixed(1) : String(Math.round(v))) : '';
+  let compare = [];
+  const cur = typeof modelSelected === 'function' ? modelSelected() : null;
+  if (cur && n.vals && (view === 'front' || view === 'back')) compare = modelCompare(n.vals, cur, state.height, view).filter(r => r.theirs !== null && SET_LABEL[r.key]).map(r => ({ label: SET_LABEL[r.key][0], mine: fmt(r.mine), theirs: fmt(r.theirs) }));
+  let prev = [];
+  if (n.prevVals && n.vals) prev = Object.keys(n.vals).filter(k => SET_LABEL[k] && Number.isFinite(n.vals[k]) && Number.isFinite(n.prevVals[k])).map(k => ({ label: SET_LABEL[k][0], before: fmt(n.prevVals[k]), now: fmt(n.vals[k]) }));
+  return {
+    app: 'Golf 3D Swing Lab ' + ((document.querySelector('.ver') || {}).textContent || ''), club: n.club, hand: state.handedness, heightCm: state.height, view,
+    shot: { carry: m.carry, strike: d.strike.replace(/（.*）/, ''), dir: d.dirTxt, hs: m.clubSpeed },
+    rows, trj, fix: n.fix, drills: n.drills, check: n.check, against: n.against, compare, prev, question
+  };
+}
+async function consultCopy(text, msgEl, boxEl) {
+  boxEl.hidden = true;
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+    await navigator.clipboard.writeText(text);
+    msgEl.textContent = 'コピーしました。Claude のアプリ（または「Claude を開く」）で、入力欄に貼りつけて送ってください。';
+  } catch (e) {
+    boxEl.value = text; boxEl.hidden = false;
+    try { boxEl.focus(); boxEl.select(); } catch (err) { /* なし */ }
+    msgEl.textContent = '自動でコピーできませんでした。下の文章を長押しして「すべてを選択」→「コピー」してください。';
+  }
+}
+document.getElementById('px-consult-btn').addEventListener('click', () => {
+  const t = consultText(consultCollect(document.getElementById('px-consult-q').value));
+  consultCopy(t, document.getElementById('px-consult-msg'), document.getElementById('px-consult-text'));
+});
+// 練習カードから相談（そのカードの中身で文章を作る）
+function consultFromCard(c) {
+  return consultText({ app: 'Golf 3D Swing Lab ' + ((document.querySelector('.ver') || {}).textContent || ''), club: c.club, hand: state.handedness, heightCm: state.height, view: c.view,
+    fix: c.fix, drills: c.drills.map(d => d.text + (d.done ? '（できた）' : '')), check: c.check, against: c.against,
+    question: '前に作った練習カードです。' + (c.memo ? '練習してみた感想：' + c.memo + '。' : '') + 'この直し方で合っているか、ほかに気をつけることはあるか教えてください。' });
+}
 
 // ---- 正面と後方の1セット ----
 // 項目の名前・単位・基準表の key（判定に使う）
